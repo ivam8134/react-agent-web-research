@@ -1,0 +1,81 @@
+\section{Implementation}\label{ch:impl}
+\subsection{Project organisation and environment}
+The project is a plain Python package with one module per concern (Figure~\ref{fig:tree}). It needs Python 3.10+, the Ollama runtime with the \code{llama3} model (about 4.7~GB, the 8B-parameter default tag), and internet access for search. The dependencies, pinned to exact versions in \code{requirements.txt}, are \code{requests}, \code{beautifulsoup4}, \code{ollama}, \code{ddgs}, \code{matplotlib}, \code{pandas}, \code{gradio} and \code{pytest}; the \code{openai} package is optional and only used for \code{gpt-*} model names. The analysis notebook was run with Python~3.13.
+\begin{figure}[ht]\centering
+\begin{tcolorbox}[colback=wwhite!90!char,width=.94\textwidth]
+\begin{lstlisting}[language={},basicstyle=\ttfamily\footnotesize]
+project_4_react_agent/
+|-- src/
+|   |-- agent.py      ReAct loop, output parser, trace saving, key redaction
+|   |-- tools.py      search, read (with SSRF check), calc
+|   |-- prompts.py    SYSTEM_PROMPT, FORMAT_REMINDER, BASELINE_PROMPT
+|   |-- llm.py        single LLM entry point (Ollama; optional OpenAI branch)
+|   |-- main.py       command-line interface (single question or interactive)
+|   |-- app.py        web interface (Gradio), live step-by-step display
+|   |-- baseline.py, baseline_search.py   the two baselines
+|   |-- evaluate.py, compare.py           run, summarise and compare test sets
+|-- tests/        test_agent.py, test_tools.py, test_evaluate.py, test_injection.py, test_web.py (38 tests)
+|-- data/         test_questions_10.csv, test_questions_30.csv
+|-- results/      reviewed CSVs, agent_traces_30.jsonl, summaries, figures/
+|-- notebooks/    01_analysis.ipynb      docs/  report, documentation, manual
+\end{lstlisting}
+\end{tcolorbox}
+\caption{Repository layout (abridged).}\label{fig:tree}
+\end{figure}
+
+\subsection{The agent loop}
+\code{react(question, model, max\_steps=8, chat\_fn=None)} returns a dictionary with \code{answer}, \code{status}, \code{steps}, \code{tools\_used}, \code{sources} and the full \code{trace}. The injectable \code{chat\_fn} lets the tests replace the LLM by a scripted fake. The status is one of \code{ok}, \code{answered\_without\_tools}, \code{max\_steps} or \code{llm\_error}. It is important to note that \code{ok} only means ``the run ended with a final answer''; it says nothing about correctness, which is why correctness is judged manually (Chapter~\ref{ch:setup}). The central control flow is shown in Listing~\ref{lst:guards}.
+\Needspace{14\baselineskip}
+\begin{lstlisting}[caption={The decision part of the loop (\code{agent.py}, lightly abridged).},label={lst:guards},captionpos=b]
+parsed = parse_output(text)
+if parsed["kind"] == "final":            # model is done
+    answer = parsed["answer"]
+    status = "ok" if tools_used else "answered_without_tools"
+    break
+if parsed["kind"] == "invalid":          # wrong format: ask again
+    observation = FORMAT_REMINDER
+else:
+    tool, arg = parsed["tool"], parsed["arg"]
+    if tool not in TOOLS:
+        observation = f"Unknown tool '{tool}'. Available tools: search, read, calc."
+    elif (tool, arg) in done_actions:    # same action again = loop
+        observation = "You already did this exact action. Try something different ..."
+    else:
+        done_actions.add((tool, arg)); tools_used.append(tool)
+        try:    observation = TOOLS[tool](arg)       # Python runs the tool
+        except Exception as e: observation = f"Tool error: {e}"
+messages.append({"role": "assistant", "content": text})
+messages.append({"role": "user", "content": "Observation: " + observation})
+\end{lstlisting}
+
+\subsection{Parsing the model output}
+Small local models do not always follow the format, so the parser is deliberately tolerant. \code{parse\_output} searches for a line \code{Action: name(arg)} with a multiline regular expression and for every occurrence of \code{Final Answer:}. If both occur, the one that appears first wins; if the model wrote \code{Final Answer:} several times (observed on the first run), the \emph{last} one is taken, and \code{clean\_answer} strips leftovers such as ``I now know the final answer.'' A reply with neither is \code{invalid}. Surrounding quotes are removed from the argument.
+
+\subsection{Tools}
+The three tools are plain functions \code{str} $\rightarrow$ \code{str} registered in the dictionary \code{TOOLS}. Because every failure mode returns text, the agent loop needs no special cases for network problems. The safe evaluator is the most delicate piece:
+\Needspace{12\baselineskip}
+\begin{lstlisting}[caption={Whitelist evaluation in \code{calc} (\code{tools.py}, abridged).},label={lst:calc},captionpos=b]
+def _eval_node(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in OPERATORS:
+        left, right = _eval_node(node.left), _eval_node(node.right)
+        if isinstance(node.op, ast.Pow) and abs(right) > 100:
+            raise ValueError("exponent too large")
+        return OPERATORS[type(node.op)](left, right)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        ...
+    raise ValueError("unsupported expression")   # names, calls, attributes ...
+\end{lstlisting}
+
+\subsection{LLM layer, interface and evaluation scripts}
+\code{llm.chat} is the single entry point to the model: it sends the message list to Ollama with \code{temperature=0.0} and an optional stop list. \code{main.py} checks that Ollama is running and that the model is installed, then runs one question (or an interactive prompt), prints each step in real time and saves the run as \code{logs/trace\_<timestamp>.json}. \code{evaluate.py} runs the agent or the baseline over a CSV file, records a failing question instead of crashing, writes \code{results\_<mode>\_<tag>.csv} and a JSONL file with one trace per line, and later computes the summary from the manually reviewed file. \code{compare.py} builds the comparison table and chart. Existing result files are never overwritten.
+
+\subsection{Logging and traces}
+Each trace entry stores the step number, thought, action, tool, tool input, observation and (for the last step) the final answer; the run record also stores the model, status, tools used and \code{sources}. Sources are the URLs read, followed by the URLs seen in search results, without duplicates. These traces made the error analysis of Chapter~\ref{ch:errors} possible. One defect of the source recorder is visible in them: URLs are extracted with a regular expression, so a closing parenthesis can be cut (e.g.\ \code{Parasite\_(2019\_film}), and advertisement redirect links returned by the search engine are recorded like any other URL.
+
+\subsection{User interfaces}
+Two front ends call the same \code{react} function. \code{main.py} is a command-line interface that prints each Thought, Action and Observation as it happens and saves the JSON trace in \code{logs/}. \code{app.py} is a small Gradio web page: the agent runs in a background thread and reports each completed step through an \code{on\_step} callback, so the page shows the reasoning step by step and then the answer, status, tools used and sources. The web interface and the address check of \code{read} (Section~\ref{sec:safety}) were added after the evaluation runs and do not change the agent's decisions, so the results of Chapter~\ref{ch:results} are unaffected.
+
+\subsection{Unit tests}
+The 24 \code{pytest} tests run offline in about 0.1~s and use a fake LLM: they cover parsing of actions, final answers and invalid text, a calc-then-final run, unknown tools and invalid output, the step limit and repeated-action blocking, answers without tools, LLM failure, calculator safety and errors, URL validation and the refusal of local and private addresses, the step callback used by the web interface, duplicate ``Final Answer'', source recording, tool crashes, JSONL and key redaction, the evaluation helpers (including the per-question latency field), and the shape of the 30-question dataset. They validate the \emph{control logic}. They say nothing about how well Llama~3 reasons, and are not used as evidence in Chapter~\ref{ch:results}.

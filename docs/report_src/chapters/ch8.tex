@@ -1,0 +1,31 @@
+\section{Conclusion and Future Work}\label{ch:concl}
+\subsection{Summary}
+This project built a local ReAct agent with three tools---\code{search}, \code{read} and a safe \code{calc}---on Llama~3 through Ollama, bounded by eight steps and temperature~0, with error-tolerant control flow, source tracking and JSON/JSONL traces. Evaluated on 30 hand-written questions against the same model without tools, it was correct on 24 versus 13, with a mean of 4.8 steps per question (about four minutes on the test machine). The gain is largest on comparative and multi-hop questions, where one retrieved fact is not enough. A second, simpler baseline that searches once and answers once was \emph{also} correct on 24 of 30: most of the gain over the plain model comes from retrieval itself, and the ReAct loop pays off only where a second fact or a computation is needed (multi-hop 7/10 vs.\ 6/10), while costing about five times as many model calls. The error analysis shows that the remaining errors are mostly control failures---calculator misuse, broken output format, answers to a neighbouring question---rather than ignorance, and that the agent can lose questions a plain model answers correctly.
+
+\subsection{Requirements coverage}
+\begin{table}[ht]\centering\small
+\caption{Course requirements for Project 4 and their status. Only the ``done'' items are supported by project files.}\label{tab:cover}
+\begin{tabular}{@{}P{6.4cm}cP{5.3cm}@{}}
+\toprule \hd{Requirement} & \hd{Status} & \hd{Evidence / note}\\\midrule
+ReAct loop (Thought, Action, Observation), 8 steps & \ok & \code{agent.py}, 38 unit tests\\
+Tools search, read, calc; top-3, 3{,}000 chars, $T=0$ & \ok & \code{tools.py}, \code{llm.py}\\
+CLI showing reasoning in real time & \ok & \code{main.py}\\
+Web interface for interactive testing & \ok & \code{app.py} (Gradio)\\
+30 questions: factual, comparative, multi-hop & \ok & \code{test\_questions\_30.csv}, run and reviewed\\
+Success rate, average steps, tool accuracy, human score & \ok & Chapter~\ref{ch:results}\\
+Comparison with a plain LLM & \ok & same model, no tools\\
+Second baseline (checklist asks for $\ge 2$) & \ok & search-once baseline, \code{baseline\_search.py}\\
+Error analysis and trace logging (JSON) & \ok & Chapter~\ref{ch:errors}, \code{logs/}, JSONL\\
+Llama~3 vs.\ GPT-4o-mini comparison (``Good'' level) & \no & OpenAI branch untested, no paid API used; partial local comparison with Mistral (9 questions, Section~\ref{sec:mistral})\\
+Prompt-injection test on a hostile page & \ok & 5 attacks, Section~\ref{sec:inject}: Llama~3 resisted 5/5; Mistral never finished a run\\
+Memory, multi-agent, MCP, Hugging Face Space (``Excellent'') & \no & not implemented\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Future work}
+\begin{itemize}
+\item \textbf{Evaluation:} repeat runs, run the 30 questions with a second local model (\code{--model mistral}, after adapting the prompt and repeat guard so that Mistral follows the format) and, if allowed, a hosted model; add a second reviewer and independently verify the expected answers; extend the injection test with more, rephrased attacks and real pages, and teach the agent to keep the true facts of a flagged page instead of discarding the page.
+\item \textbf{Tools:} tolerant calculator input; smarter page extraction (main content, or a window around query terms instead of the first 3{,}000 characters); preferring and recording authoritative domains and filtering advertisement links.
+\item \textbf{Agent control:} a forced final-answer step near the limit, a self-check of the answer against the question, and a ``read a second result before giving up'' fallback.
+\item \textbf{Extensions:} a vector memory of past queries, a planner/executor split, tool access through the Model Context Protocol~\citep{mcp}, and a public demo. None of these exists in the current code.
+\end{itemize}

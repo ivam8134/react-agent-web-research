@@ -1,0 +1,3 @@
+system,status,questions,reviewed,success_rate,avg_steps,tool_accuracy,human_score_avg
+Plain LLM (llama3),done,10,10,0.6,,,3.8
+ReAct agent (llama3),done,10,10,0.7,4.6,1.0,3.6

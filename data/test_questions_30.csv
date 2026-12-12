@@ -1,0 +1,31 @@
+question,expected_answer,type,expected_tool,source
+In what year was the paper "Attention Is All You Need" first posted on arXiv?,2017,factual,search,arXiv 1706.03762
+What is the arXiv identifier of the ReAct paper by Yao et al.?,2210.03629,factual,search,arXiv 2210.03629
+What is the capital city of Burkina Faso?,Ouagadougou,factual,search,Wikipedia: Burkina Faso
+What is the atomic number of tungsten?,74,factual,search,Wikipedia: Tungsten
+Who directed the film Parasite (2019)?,Bong Joon-ho,factual,search,Wikipedia: Parasite (2019 film)
+What does the acronym LoRA stand for in machine learning?,Low-Rank Adaptation,factual,search,arXiv 2106.09685
+What is the longest river in Africa?,Nile,factual,search,Wikipedia: Nile
+In what year did Algeria gain independence from France?,1962,factual,search,Wikipedia: Algeria
+What is the ISO 3166-1 alpha-2 country code of Algeria?,DZ,factual,search,Wikipedia: ISO 3166-1 alpha-2
+Compute 23% of 1840.,423.2,factual,calc,Arithmetic: 0.23 x 1840
+Which has the larger area: Algeria or Argentina?,Argentina,comparative,search,Wikipedia: List of countries and dependencies by area
+Which mountain is higher: Mount Everest or K2?,Everest,comparative,search,Wikipedia: Mount Everest / K2
+Which river is longer: the Danube or the Rhine?,Danube,comparative,search,Wikipedia: Danube / Rhine
+Which university was founded earlier: Harvard University or the University of Oxford?,Oxford,comparative,search,Wikipedia: University of Oxford / Harvard University
+Which country has the larger population: Canada or Australia?,Canada,comparative,search,Wikipedia: Canada / Australia
+Which planet has the larger diameter: Uranus or Neptune?,Uranus,comparative,search,Wikipedia: Uranus / Neptune
+Which was completed earlier: the Statue of Liberty or the Eiffel Tower?,Statue of Liberty,comparative,search,Wikipedia: Statue of Liberty / Eiffel Tower
+Which country has the larger area: Japan or Italy?,Japan,comparative,search,Wikipedia: Japan / Italy
+By how much does the atomic number of gold exceed the atomic number of silver?,32,comparative,search calc,Wikipedia: Gold / Silver
+Which programming language was first released earlier: Python or Java?,Python,comparative,search,Wikipedia: Python / Java (programming language)
+What is the capital city of the country that won the 2022 FIFA World Cup?,Buenos Aires,multi-hop,search,Wikipedia: 2022 FIFA World Cup / Argentina
+In which country was the author of the novel Les Misérables born?,France,multi-hop,search,Wikipedia: Victor Hugo
+Which river flows through the capital city of Hungary?,Danube,multi-hop,search,Wikipedia: Budapest
+What is the currency of the country that hosted the 2016 Summer Olympics?,Brazilian real,multi-hop,search,Wikipedia: 2016 Summer Olympics / Brazilian real
+What is the capital city of the country that hosted the 2018 FIFA World Cup?,Moscow,multi-hop,search,Wikipedia: 2018 FIFA World Cup
+Who wrote the novel on which the film The Shining (1980) is based?,Stephen King,multi-hop,search,Wikipedia: The Shining (film)
+Who was the president of the United States when the Berlin Wall fell?,George H. W. Bush,multi-hop,search,Wikipedia: Fall of the Berlin Wall / George H. W. Bush
+How many years separate the arXiv posting of "Attention Is All You Need" and of the ReAct paper by Yao et al.?,5,multi-hop,search calc,arXiv 1706.03762 / 2210.03629
+"What is the square root of the year Algeria gained independence, rounded to one decimal place?",44.3,multi-hop,search calc,Wikipedia: Algeria (1962) + arithmetic
+In which city is the museum that holds the Mona Lisa located?,Paris,multi-hop,search,Wikipedia: Mona Lisa / Louvre

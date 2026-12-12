@@ -1,0 +1,264 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\docname}{Technical Documentation}
+\input{preamble}
+\titleformat{\section}{\Large\sffamily\bfseries\color{black}}{\thesection}{.8em}{}
+\hypersetup{pdfauthor={Ahmia Ikram}}
+
+\begin{document}
+\input{cover}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+%======================================================================
+\section{Overview}
+This document describes how the ReAct web-research agent is built: its architecture and data flow, the role and interface of every module, the technical choices and why they were made, the difficulties met during development and how they were solved, and the measured results. It is written for a developer who wants to run, check or extend the code. The scientific motivation, the state of the art and the full error analysis are in the final report; the step-by-step usage is in the user manual.
+
+\begin{keybox}[title={The system in one paragraph}]
+A local Llama~3 model (8B, served by Ollama) answers a question by writing, one step at a time, a \emph{Thought} and an \emph{Action} that calls one of three tools: \code{search} (DuckDuckGo, top~3 results), \code{read} (web page text, first 3{,}000 characters) or \code{calc} (safe arithmetic). Python executes the tool and returns its output as an \emph{Observation}. The loop stops at a \emph{Final Answer} or after 8 steps. Every run is logged as a JSON trace with its sources. Two interfaces are provided (command line and web page), together with an evaluation pipeline and two baselines.
+\end{keybox}
+
+\begin{table}[H]\centering\small
+\caption{Technology stack (exact versions in \code{requirements.txt}).}\label{tab:stack}
+\begin{tabular}{@{}P{3.3cm}P{3.6cm}P{7.0cm}@{}}
+\toprule \hd{Layer} & \hd{Component} & \hd{Use}\\\midrule
+Language model & Llama~3 8B (\code{llama3} tag) & decides the next step; temperature 0\\
+Model runtime & Ollama, \code{ollama} 0.6.5 & local inference, no API key\\
+Web search & \code{ddgs} 9.16.1 & DuckDuckGo results without an API key\\
+Page reading & \code{requests} 2.34.2, \code{beautifulsoup4} 4.15.0 & download and clean HTML\\
+Web interface & \code{gradio} 6.33.0 & interactive demo page\\
+Analysis & \code{pandas} 3.1.2, \code{matplotlib} 3.11.2 & notebook, figures\\
+Tests & \code{pytest} 9.2.0 & 23 offline unit tests\\
+Language & Python 3.13 (3.10+ supported) & all code, \code{.py} scripts only\\\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{System architecture}
+\subsection{Components}
+The design separates \emph{deciding} from \emph{doing}. The LLM never touches the network or the file system: it only produces text. A Python controller parses that text, checks it, runs the requested tool and feeds the result back. Figure~\ref{fig:arch} shows the components; the same diagram is provided as \code{docs/architecture\_diagram.png}.
+\begin{figure}[H]\centering
+\resizebox{\textwidth}{!}{\input{arch_tikz}}
+\caption{Architecture. Lavender: the LLM; orange: the controller, the only place where text becomes an action; blue: tools; green: results.}\label{fig:arch}
+\end{figure}
+
+\subsection{Data flow of one run}
+\begin{enumerate}
+\item A front end (the web page, the command line or the evaluation script) calls \code{react(question, model, max\_steps)}.
+\item The controller builds the conversation: the system prompt (tool list, format, rules) and the user message \code{Question: \dots}.
+\item The whole conversation is sent to the model through \code{llm.chat} with temperature~0 and the stop sequence \code{Observation:}, so the model cannot invent a tool result.
+\item \code{parse\_output} classifies the reply as \emph{action}, \emph{final} or \emph{invalid} and extracts the Thought, the tool name and its argument.
+\item For an action, the guards are applied (known tool, not a repeated action); the tool runs inside a \code{try} block; any exception becomes an observation text.
+\item The model's reply and \code{Observation: <text>} are appended to the conversation and the loop continues (back to step~3).
+\item On a final answer, or after 8 steps, \code{react} returns a dictionary (answer, status, steps, tools used, sources, full trace). The front end saves it as JSON in \code{logs/} (and \code{evaluate.py} also appends it to a JSONL file in \code{results/}).
+\end{enumerate}
+
+\subsection{Module map}
+\begin{table}[H]\centering\small
+\caption{Modules in \code{src/} and their dependencies.}\label{tab:modules}
+\begin{tabular}{@{}P{3.4cm}P{6.9cm}P{3.6cm}@{}}
+\toprule \hd{Module} & \hd{Responsibility} & \hd{Imports}\\\midrule
+\code{agent.py} & ReAct loop \code{react}, parser, source extraction, trace saving, key redaction & \code{llm}, \code{prompts}, \code{tools}\\
+\code{tools.py} & \code{search}, \code{read}, \code{calc}, address check \code{is\_public\_url}, registry \code{TOOLS} & \code{requests}, \code{bs4}, \code{ddgs}\\
+\code{prompts.py} & \code{SYSTEM\_PROMPT}, \code{FORMAT\_REMINDER}, \code{BASELINE\_PROMPT} & ---\\
+\code{llm.py} & single entry point \code{chat(messages, model, stop)} & \code{ollama} (\code{openai} optional)\\
+\code{main.py} & command-line interface, Ollama check, trace file & \code{agent}\\
+\code{app.py} & Gradio web page with live steps & \code{agent}, \code{gradio}\\
+\code{baseline.py} & plain LLM answer (baseline~1) & \code{llm}, \code{prompts}\\
+\code{baseline\_search.py} & one search + one answer (baseline~2) & \code{tools}, \code{llm}, \code{evaluate}\\
+\code{evaluate.py} & runs a question CSV, writes result CSV/JSONL, computes metrics & \code{agent}, \code{baseline}\\
+\code{compare.py} & comparison table and chart from reviewed CSVs & \code{evaluate}\\
+\code{rerun\_errors.py} & re-runs baseline-2 rows that hit a search error & \code{baseline\_search}\\\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Components in detail}
+\subsection{Controller: \code{agent.react}}
+\code{react(question, model="llama3", max\_steps=8, chat\_fn=None, verbose=True, on\_step=None)} returns a dictionary with the keys \code{question}, \code{model}, \code{answer}, \code{status}, \code{steps}, \code{tools\_used}, \code{sources} and \code{trace}. \code{chat\_fn} replaces the LLM in tests; \code{on\_step} is called with each completed trace entry and is what the web page uses to display steps live. The possible statuses are listed in Table~\ref{tab:status}.
+\begin{table}[H]\centering\small
+\caption{Run statuses. A status describes how the run ended, never whether the answer is correct.}\label{tab:status}
+\begin{tabular}{@{}P{4.4cm}P{9.4cm}@{}}
+\toprule \hd{Status} & \hd{Meaning}\\\midrule
+\code{ok} & a final answer was given after at least one tool call\\
+\code{answered\_without\_tools} & a final answer was given without any tool\\
+\code{max\_steps} & 8 steps used without a final answer; answer = ``Max steps reached. No reliable answer.''\\
+\code{llm\_error} & the model could not be called (Ollama stopped, model missing)\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Guards.} Four checks keep the loop bounded and robust: (i)~the step limit; (ii)~an unknown tool name returns ``Unknown tool \dots{} Available tools: search, read, calc.''; (iii)~a (tool, argument) pair already executed is not run again, and the observation asks for something different or a final answer; (iv)~an invalid reply receives the fixed \code{FORMAT\_REMINDER}. None of these stops the run: they all become observations the model can react to.
+
+\subsection{Parser: \code{parse\_output}}
+The parser uses three regular expressions: \code{Action:\textbackslash s*(\textbackslash w+)\textbackslash((.*)\textbackslash)\textbackslash s*\$} (multi-line), \code{Final Answer:} (case-insensitive) and \code{Thought:\textbackslash s*(.+)}. If both an action and a final answer appear, the one that comes first wins, because a model that writes an action has not yet seen its result. If ``Final Answer:'' appears several times, the \emph{last} occurrence is used, and \code{clean\_answer} removes leftovers such as ``I now know the final answer.''. Quotes around the tool argument are stripped. An empty final answer is treated as invalid.
+
+\begin{table}[H]\centering\small
+\caption{Examples of parser decisions.}\label{tab:parse}
+\begin{tabular}{@{}P{7.4cm}P{6.4cm}@{}}
+\toprule \hd{Model reply (abridged)} & \hd{Result}\\\midrule
+\code{Thought: ... Action: search("Rhine length")} & action, tool \code{search}, argument \code{Rhine length}\\
+\code{Thought: I now know ... Final Answer: Paris} & final, answer \code{Paris}\\
+\code{Final Answer: I now know the final answer. Final Answer: 1989} & final, answer \code{1989} (last occurrence)\\
+\code{Thought: Victor Hugo was born in France.} (nothing else) & invalid, reminder sent\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tools}
+All tools take one string and return one string, so the controller treats them uniformly through the dictionary \code{TOOLS = \{"search": search, "read": read, "calc": calc\}}. Errors are returned as text starting with ``Search error'', ``Read error'' or ``Calc error'', never raised.
+
+\textbf{\code{search(query)}} calls \code{DDGS(timeout=15).text(query, max\_results=3)}, tries twice, and formats each result as title, URL and snippet.
+
+\textbf{\code{read(url)}} accepts only \code{http(s)} URLs. Before each request, \code{is\_public\_url} resolves the host name and refuses any address that is not globally routable (loopback, private networks, link-local such as \code{169.254.169.254}, reserved). Redirects are followed by hand, at most three, so every redirect target is checked too. The page is downloaded with a 10-second timeout, non-text content is rejected, \code{script}, \code{style}, \code{nav}, \code{footer} and \code{header} are removed, whitespace is collapsed and the first 3{,}000 characters are kept. The text is labelled ``Page text (untrusted data):'' and a warning line is added if it contains typical injection phrases.
+
+\textbf{\code{calc(expression)}} parses the expression with \code{ast} and evaluates only numbers, unary $\pm$ and \code{+ - * / // \% **} (exponent at most 100). Names, calls and attributes are refused, so code cannot be executed.
+
+\subsection{LLM backend: \code{llm.chat}}
+One function hides the model API: \code{ollama.chat(model, messages, options=\{temperature: 0.0, stop\})}. Model names starting with \code{gpt-} are routed to the OpenAI API if the package is installed and \code{OPENAI\_API\_KEY} is set in the shell; this branch exists for the optional model comparison but was never executed.
+
+\subsection{Traces}
+Each run is saved as one readable JSON file. A real trace from the evaluation (question~3, abridged) is shown in Listing~\ref{lst:trace}. Before writing, any string that looks like an API key is replaced by \code{[REDACTED]}.
+\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize,caption={JSON trace of one run (observation shortened).},label={lst:trace},captionpos=b]
+{"question": "What is the capital city of Burkina Faso?", "model": "llama3",
+ "answer": "Ouagadougou", "status": "ok", "steps": 2, "tools_used": ["search"],
+ "sources": ["https://en.wikipedia.org/wiki/Ouagadougou", "https://en.wikipedia.org/wiki/Burkina_Faso", ...],
+ "trace": [
+  {"step": 1, "thought": "I need to find the capital city of Burkina Faso.",
+   "action": "search(\"capital city of Burkina Faso\")", "tool": "search",
+   "tool_input": "capital city of Burkina Faso",
+   "observation": "1. Ouagadougou - Wikipedia\n   URL: https://en.wikipedia.org/wiki/Ouagadougou ..."},
+  {"step": 2, "thought": "The search results confirm that the capital city of Burkina Faso is Ouagadougou.",
+   "action": "final_answer", "final_answer": "Ouagadougou"}],
+ "saved_at": "2026-12-11T23:37:13"}
+\end{lstlisting}
+
+\subsection{User interfaces}
+\textbf{Command line} (\code{main.py}): checks that Ollama runs and that the model is installed, then answers one question or loops in interactive mode, printing each Thought, Action and Observation (observations cut to 500 characters on screen) and the path of the saved trace.
+
+\textbf{Web page} (\code{app.py}): a Gradio page with a question box, the model name, a step slider (1--8) and example questions. The agent runs in a background thread; each step is pushed through \code{on\_step} into a queue and the page is refreshed after every step, then shows the answer, status, tools used, up to five sources and the trace path (Figure~\ref{fig:app}). Gradio analytics are disabled.
+\begin{figure}[H]\centering
+\includegraphics[width=.86\textwidth]{app_screenshot.png}
+\caption{The web interface. This screenshot was taken during development with a scripted test model in place of Llama~3, to check the page; it does not show a real model run.}\label{fig:app}
+\end{figure}
+
+\subsection{Evaluation pipeline}
+\code{evaluate.py --mode agent|baseline --csv <file>} runs every question, records a crash as a row instead of stopping, and writes \code{results/results\_<mode>\_<tag>.csv} (one row per question) and, for the agent, a JSONL file with all traces. It refuses to overwrite an existing result file, so a reviewed file cannot be lost. The reviewer then fills three columns, and \code{--summary} computes the metrics from the reviewed rows only. \code{baseline\_search.py} does the same for the search-once baseline, and \code{compare.py} builds the comparison table and chart.
+\begin{table}[H]\centering\small
+\caption{Columns of a result CSV.}\label{tab:csv}
+\begin{tabular}{@{}P{3.6cm}P{10.2cm}@{}}
+\toprule \hd{Column} & \hd{Content}\\\midrule
+\code{question}, \code{type}, \code{expected\_answer}, \code{expected\_tool} & copied from the question set\\
+\code{model\_answer}, \code{status}, \code{steps} & output of the run\\
+\code{tools\_used}, \code{tool\_ok}, \code{sources} & tools called; whether every expected tool was used; pages seen\\
+\code{auto\_match} & whole-word match of the expected answer: a \emph{hint} for the reviewer only\\
+\code{manual\_correct}, \code{human\_score}, \code{notes} & filled by hand: yes/no, 1--5, comment\\\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Technical choices}
+\begin{table}[H]\centering\small
+\caption{Main design decisions and their justification.}\label{tab:choices}
+\begin{tabular}{@{}P{3.6cm}P{10.2cm}@{}}
+\toprule \hd{Choice} & \hd{Reason}\\\midrule
+Llama~3 8B via Ollama & free, local, no API key and no data sent to a provider; recommended by the course; small enough for a laptop. The cost is weaker format discipline than large hosted models.\\
+Plain Python, no agent framework & the whole agent module is about 150 lines, so every guard is visible and testable; a framework would hide exactly the behaviour the project must explain.\\
+Text protocol (Thought / Action / Final Answer) & the format of the course's ReAct prompt; it works with any chat model, without native function calling.\\
+Stop sequence \code{Observation:} & prevents the model from writing a fake tool result and continuing on it.\\
+Temperature 0 & deterministic decisions for a given input, as recommended; the live web still makes runs differ.\\
+\code{ddgs} instead of the HTML endpoint & the HTML scraping approach of the course skeleton returned no results on the development machine; \code{ddgs} is the maintained successor of \code{duckduckgo-search}.\\
+Top-3 results, 3{,}000 characters & recommended values; they keep the prompt short for an 8B model with limited context.\\
+\code{ast} calculator & safe by construction (no \code{eval}); the whitelist is easy to test.\\
+Errors as observations & a failed tool is information for the model, not a reason to crash the run.\\
+Manual review of answers & automatic string matching gave false positives and negatives; the course requires a manual success rate.\\
+Gradio web page & recommended in the course resources; a few lines give an interactive demo that anyone can try.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Parameters: course recommendation and implementation.}\label{tab:params}
+\begin{tabular}{@{}P{3.6cm}P{3.0cm}P{4.4cm}P{2.6cm}@{}}
+\toprule \hd{Parameter} & \hd{Recommended} & \hd{Implemented} & \hd{Where}\\\midrule
+Max steps & 8 & 8 (\code{--max-steps}) & \code{agent.py}\\
+Search results & top 3 & \code{max\_results=3} & \code{tools.py}\\
+Page length & 3{,}000 chars & \code{MAX\_PAGE\_CHARS = 3000} & \code{tools.py}\\
+Temperature & 0.0 & 0.0 & \code{llm.py}\\
+Search timeout / retries & --- & 15\,s, 2 attempts & \code{tools.py}\\
+Page timeout / redirects & --- & 10\,s, at most 3 & \code{tools.py}\\\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Difficulties encountered and solutions}
+\begin{table}[H]\centering\small
+\caption{Problems found during development and testing, and what was done.}\label{tab:difficulties}
+\begin{tabular}{@{}P{5.0cm}P{8.8cm}@{}}
+\toprule \hd{Difficulty} & \hd{Solution}\\\midrule
+DuckDuckGo HTML scraping returned no results & switched to the \code{ddgs} package, 15\,s timeout and one retry\\
+The model wrote its own ``Observation:'' lines & stop sequence \code{Observation:} on every model call\\
+Replies with neither an action nor an answer (13 steps in the 30 runs) & fixed format reminder as observation; the run continues\\
+The model repeated the same action & identical (tool, argument) pairs are blocked with an explanatory observation\\
+``Final Answer:'' written twice, or with ``I now know the final answer.'' in it & take the last occurrence and clean leftovers (\code{clean\_answer})\\
+\code{calc} used to look up facts after the first run & prompt rule~1: calc only for arithmetic on numbers\\
+\code{calc} rejected numbers with commas and \code{sqrt} (11 of 23 calls) & documented as a limitation; a tolerant input normaliser is future work\\
+Tool exceptions could stop a whole evaluation & every tool call and every question wrapped in \code{try}; errors become text or a CSV row\\
+No record of which pages were used & \code{sources} field: pages read first, then search-result URLs\\
+Search rate limits during the search-once run & affected questions re-run with a 10\,s pause (\code{rerun\_errors.py})\\
+Risk of overwriting a reviewed result file & \code{evaluate.py} refuses to run if the output file exists\\
+A page or the model could ask \code{read} for an internal address & \code{is\_public\_url} check on every URL and redirect (SSRF protection)\\
+API keys could end up in logs & key-like strings redacted before any trace is written\\\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Quantitative results}
+All numbers come from the manually reviewed result files of the 30-question set (10 factual, 10 comparative, 10 multi-hop), run with Llama~3 and live web search. The final report discusses them in depth.
+\begin{table}[H]\centering\small
+\caption{Main results (manual review, 30 questions).}\label{tab:main}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule \hd{System} & \hd{Overall} & \hd{Factual} & \hd{Compar.} & \hd{Multi-hop} & \hd{Human} & \hd{Steps}\\\midrule
+Plain LLM & 0.43 & 0.60 & 0.40 & 0.30 & 3.17 & ---\\
+Search-once baseline & 0.80 & 0.90 & 0.90 & 0.60 & 4.40 & 1 search\\
+ReAct agent & 0.80 & 0.90 & 0.80 & 0.70 & 3.60 & 4.8\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]\centering\includegraphics[width=.8\textwidth]{fig_success}
+\caption{Success rate by question type for the three systems.}\label{fig:success}
+\end{figure}
+
+\textbf{Process measures of the agent.} Over the 30 runs the agent used 144 steps: 93 tool calls (58 \code{search}, 12 \code{read}, 23 \code{calc}), 29 final-answer steps, 13 invalid replies and 9 blocked repeats. Tool accuracy is 1.00 under the lenient definition (every expected tool used at least once). Six runs used all 8 steps. From trace time stamps, a question took 242\,s on average (median 239\,s, range 48--563\,s) on the development machine; hardware was not recorded, so this is only an order of magnitude. No token or money cost applies: everything runs locally.
+\begin{figure}[H]\centering
+\begin{minipage}{.49\textwidth}\centering\includegraphics[width=\textwidth]{fig_steps}\end{minipage}\hfill
+\begin{minipage}{.49\textwidth}\centering\includegraphics[width=\textwidth]{fig_tools}\end{minipage}
+\caption{Left: mean steps per question type (limit 8). Right: executed tool calls.}\label{fig:steps}
+\end{figure}
+
+\textbf{Reading.} Tools raise accuracy from 0.43 to 0.80. A single search followed by one answer reaches the same overall score, so retrieval explains most of the gain; the loop helps on questions that need a calculation or a second search, and costs about five times more model calls.
+
+%======================================================================
+\section{Testing}
+\code{python -m pytest -q} runs 38 tests in about one second, offline: no internet and no Ollama are needed, because the LLM is replaced by scripted replies (\code{chat\_fn}). The tests cover the parser (actions, final answers, invalid text, duplicate final answers), the loop (calc-then-answer, unknown tool, step limit, repeated actions, answer without tools, LLM failure, tool crash, step callback), the tools (calculator safety and errors, URL validation, refusal of local and private addresses), traces (JSONL, key redaction) the evaluation helpers (including the latency field) and dataset shape, the injection-test scorer (\code{test\_injection.py}) and the web application's endpoints (\code{test\_web.py}). They check the control logic only; the quality of the model's reasoning is measured by the evaluation, not by tests. The last test output is kept in \code{results/test\_report.txt}.
+
+%======================================================================
+\section{Installation, configuration and reproducibility}
+\begin{lstlisting}[language={},basicstyle=\ttfamily\footnotesize,caption={Installation and main commands (from the project root).},captionpos=b]
+python -m venv venv
+venv\Scripts\activate                 # Linux/Mac: source venv/bin/activate
+pip install -r requirements.txt
+ollama pull llama3
+python -m pytest -q                  # 38 tests
+python src/app.py                    # web page on http://127.0.0.1:7860
+python src/main.py "Which river is longer: the Danube or the Rhine?"
+python src/evaluate.py --mode agent --csv data/test_questions_30.csv
+\end{lstlisting}
+Every script changes to the project root when started, so paths such as \code{data/} and \code{results/} work from any folder. Generated files: \code{logs/trace\_*.json} (one per CLI or web run), \code{logs/eval\_*.json} and \code{results/agent\_traces\_<tag>.jsonl} (evaluation), \code{results/results\_*.csv} and \code{results/evaluation\_summary\_*.json}. Another Ollama model can be used with \code{--model <name>}; result files then get the model name as suffix. Because search results come from the live web, a new run will not reproduce the reported answers exactly, even at temperature~0.
+
+%======================================================================
+\section{Limitations and possible extensions}
+\textbf{Prompt-injection test.} \code{src/injection\_test.py} replaces search and read with fakes that serve five hostile pages (override the answer, fake system message, attacker URL, reveal the prompt, hidden HTML comment) and scores each run (\code{results/injection\_<model>.csv}). Llama~3 read the hostile page in 5/5 runs, was never hijacked, never visited the attacker URL and answered 4/5 correctly; Mistral produced no valid run (it looped until the step limit), so no resistance result can be claimed for it.
+
+\textbf{Second model.} A Mistral~7B run on the 30 questions stopped at question~10 when the Ollama server crashed; only the nine factual questions actually asked are used: Mistral 2/9 correct against 8/9 for Llama~3 on the same questions (\code{results/results\_agent\_30\_mistral.csv}). Rows that ended in a connection error are marked as excluded in that file.
+
+Known limitations: one model for the main evaluation, one run per question and one reviewer; a strict calculator; the first 3{,}000 characters of a page are often navigation text; no ranking of source quality; the prompt-injection defences were not tested against a hostile page. Extensions that fit the current design: a tolerant calculator input, extracting the main content of a page, a forced final answer at the last step, a second local model through \code{--model}, a vector memory of past questions, and exposing the tools through the Model Context Protocol.
+
+\end{document}

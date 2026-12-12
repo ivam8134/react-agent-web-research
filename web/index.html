@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReAct Research Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c9b8f5'/%3E%3Cpath d='M10 17a6 6 0 1 0 2-5' stroke='%232f2a47' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="side-card">
+    <div class="brand"><span class="brand-dot"></span><span class="brand-name">ReAct Studio</span></div>
+    <button class="btn-new" id="btnNew">＋ New research</button>
+
+    <div class="settings">
+      <label class="field">Provider <select id="provider"></select></label>
+      <div class="conn" id="conn"><span class="dot"></span><span class="conn-text">Checking Ollama…</span></div>
+      <label class="field">Model <span class="muted">(installed in Ollama)</span>
+        <div class="row"><select id="model"></select><button class="icon-btn" id="btnRefreshModels" title="Reload the model list">↻</button></div>
+      </label>
+      <div class="field">
+        <div class="num-row"><span>Max steps</span><input type="number" id="maxStepsNum" min="1" max="15"><button class="mini" data-reset="steps" title="Back to 8">↺</button></div>
+        <input type="range" id="maxSteps" min="1" max="15" step="1" value="8">
+      </div>
+      <div class="field">
+        <div class="num-row"><span>Temperature</span><input type="number" id="temperatureNum" min="0" max="1" step="0.1"><button class="mini" data-reset="temp" title="Back to 0">↺</button></div>
+        <input type="range" id="temperature" min="0" max="1" step="0.1" value="0">
+      </div>
+      <label class="check"><input type="checkbox" id="saveTrace" checked> Save JSON trace</label>
+    </div>
+
+    <div class="side-title">Recent <button class="link-btn" id="btnRefreshHistory" title="Refresh">↻</button></div>
+    <ul class="history" id="history"><li class="muted small">No runs yet.</li></ul>
+
+    <div class="side-title">Project</div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="research">✦ Research</button>
+      <button class="nav-item" data-view="traces">❖ Trace explorer</button>
+      <button class="nav-item" data-view="eval">◈ Evaluation</button>
+      <button class="nav-item" data-view="about">✧ How it works</button>
+    </nav>
+    <div class="live-pill"><span></span>Live web search on</div>
+    <button class="link-btn hidden" id="btnReset">reset</button>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <button class="icon-btn" id="btnToggleSide" title="Show or hide the sidebar">☰</button>
+    <div class="chip model-chip" id="modelChip">llama3 · ollama</div>
+    <div class="spacer"></div>
+    <button class="chip-btn" id="btnPresent" title="Bigger text for the presentation">⛶ Presentation</button>
+    <div class="chip agent-badge">ReAct Web Agent</div>
+  </header>
+
+  <!-- ================= RESEARCH ================= -->
+  <section class="view" id="view-research">
+    <div class="col">
+      <div class="hero" id="hero">
+        <h1>What would you like to research?</h1>
+        <p class="lead">Type a question: the agent thinks, searches the web, opens pages and calculates, one step at a time, with a local Llama&nbsp;3.</p>
+      </div>
+      <div class="chat" id="chat"></div>
+
+      <div class="composer" id="composer">
+        <textarea id="q" rows="2" placeholder="Ask the ReAct agent a research question…"></textarea>
+        <div class="composer-row">
+          <div class="statusbox" id="statusbox">status=idle</div>
+          <button class="btn-ask" id="btnAsk">Ask ↑</button>
+        </div>
+      </div>
+      <p class="caption">Every answer comes with the model's thoughts, the tools it called and what they returned.</p>
+
+      <div class="ex-label">☰ Examples</div>
+      <div class="examples" id="examples"></div>
+
+      <details class="raw" id="raw">
+        <summary>Raw JSON trace (latest run)</summary>
+        <div class="raw-tools"><button class="mini-btn" id="btnCopyJson">copy</button><a class="mini-btn" id="rawDownload" download="trace.json">download</a></div>
+        <pre class="json" id="rawJson">No run yet.</pre>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= TRACES ================= -->
+  <section class="view hidden" id="view-traces">
+    <div class="page-head">
+      <h2>Trace explorer</h2>
+      <p class="muted">Every run is saved as JSON: each thought, action, tool input, observation and the final answer.</p>
+    </div>
+    <div class="tabs" id="traceTabs">
+      <button class="tab active" data-src="live"><span class="badge live">LIVE</span> Runs on this machine</button>
+      <button class="tab" data-src="hist"><span class="badge hist">HISTORICAL</span> Reviewed 30-question evaluation</button>
+    </div>
+    <div class="source-note" id="traceNote"></div>
+    <div class="chart-row" id="traceCharts"></div>
+    <div class="explorer">
+      <div class="run-list" id="runList"></div>
+      <div class="run-detail" id="runDetail"><div class="empty">Select a run on the left.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= EVALUATION ================= -->
+  <section class="view hidden" id="view-eval">
+    <div class="page-head">
+      <h2>Evaluation</h2>
+      <p class="muted">The ReAct agent against two baselines: the plain LLM (no tools) and one search followed by one answer.</p>
+    </div>
+
+    <div class="eval-block hist-block">
+      <div class="block-head"><span class="badge hist">HISTORICAL</span><h3>Reviewed results from the report</h3>
+        <span class="muted small">30 questions, Llama&nbsp;3, every answer checked by hand. Read only.</span></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="chart-row" id="evalCharts"></div>
+      <div class="qtable-head">
+        <h4>Question by question</h4>
+        <div class="filters" id="qFilters"></div>
+      </div>
+      <div class="qtable" id="qTable"></div>
+      <details class="figs"><summary>Figures of the report</summary><div class="fig-grid" id="figGrid"></div></details>
+    </div>
+
+    <div class="eval-block live-block">
+      <div class="block-head"><span class="badge live">LIVE</span><h3>Run a new evaluation now</h3>
+        <span class="muted small">Uses your local model and the internet. Only the automatic check is computed; it is not a reviewed score.</span></div>
+      <div class="eval-form">
+        <label class="field">Dataset <select id="evDataset"></select></label>
+        <label class="field">Questions <input type="number" id="evLimit" min="1" max="30" value="3"></label>
+        <div class="field">Systems
+          <div class="checks">
+            <label class="check"><input type="checkbox" value="agent" checked> ReAct agent</label>
+            <label class="check"><input type="checkbox" value="plain" checked> Plain LLM</label>
+            <label class="check"><input type="checkbox" value="search_once" checked> Search once</label>
+          </div>
+        </div>
+        <div class="eval-actions">
+          <button class="btn-primary" id="btnEval">Run evaluation</button>
+          <button class="btn-stop hidden" id="btnEvalStop">■ Stop</button>
+        </div>
+      </div>
+      <div class="eval-status" id="evStatus"></div>
+      <div class="eval-live" id="evLive"></div>
+      <div class="eval-saved" id="evSaved"></div>
+    </div>
+  </section>
+
+  <!-- ================= ABOUT ================= -->
+  <section class="view hidden" id="view-about">
+    <div class="page-head"><h2>How the agent works</h2>
+      <p class="muted">Project 4 · ReAct Agent with Tools for Web Research</p></div>
+    <div class="about-grid">
+      <div class="about-card c-lav"><div class="ab-num">1</div><h4>The model decides</h4>
+        <p>Llama&nbsp;3 receives the question and the system prompt. It writes a <b>Thought</b> and one <b>Action</b>,
+          for example <code>search("Danube length")</code>. Generation stops at <code>Observation:</code> so the model can never invent a tool result.</p></div>
+      <div class="about-card c-pink"><div class="ab-num">2</div><h4>Python acts</h4>
+        <p>The parser reads the action and Python runs the tool: <b>search</b> (DuckDuckGo, top 3 results),
+          <b>read</b> (page text, 3,000 characters, local addresses refused) or <b>calc</b> (safe <code>ast</code> calculator, no <code>eval</code>).</p></div>
+      <div class="about-card c-mint"><div class="ab-num">3</div><h4>The result comes back</h4>
+        <p>The tool output is sent back as an <b>Observation</b>. Web pages are untrusted data: the prompt forbids following
+          instructions found in them, and <code>read</code> flags instruction-like text.</p></div>
+      <div class="about-card c-peach"><div class="ab-num">4</div><h4>Loop or answer</h4>
+        <p>The loop repeats until the model writes <b>Final Answer</b> or the step limit is reached (8 by default).
+          Wrong formats, unknown tools and repeated actions are handled without crashing.</p></div>
+    </div>
+    <div class="diagram-card"><img src="/api/diagram" alt="Architecture diagram of the agent"></div>
+  </section>
+</main>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="modalTitle">JSON trace</h3>
+      <div><a class="btn-ghost" id="modalDownload" download>⇩ Download</a><button class="icon-btn" id="modalClose">✕</button></div></div>
+    <pre class="json" id="modalBody"></pre>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

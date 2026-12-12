@@ -1,0 +1,11 @@
+# Exact versions used for the reported runs (Python 3.13).
+requests==2.34.2
+beautifulsoup4==4.15.0
+ollama==0.6.5
+ddgs==9.16.1
+matplotlib==3.11.2
+pandas==3.1.2
+gradio==6.33.0
+pytest==9.2.0
+# Optional, only for gpt-* models (never tested in this project):
+# openai

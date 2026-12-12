@@ -1,0 +1,41 @@
+# Python virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+
+# Temporary files
+*.tmp
+
+# LaTeX build files
+docs/report_src/*.aux
+docs/report_src/*.bbl
+docs/report_src/*.blg
+docs/report_src/*.fdb_latexmk
+docs/report_src/*.fls
+docs/report_src/*.log
+docs/report_src/*.out
+docs/report_src/*.toc
+docs/report_src/main.pdf
+
+# Recorded demo videos
+demo_video/

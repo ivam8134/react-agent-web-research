@@ -1,0 +1,11 @@
+﻿question,type,expected_answer,expected_tool,model_answer,status,steps,tools_used,tool_ok,auto_match,manual_correct,human_score,notes
+What is the capital city of Australia?,factual,Canberra,search,Canberra.,ok,0,,n/a,yes,yes,5,"Correct, concise, no tools."
+In what year did the Berlin Wall fall?,factual,1989,search,The Berlin Wall fell in 1989.,ok,0,,n/a,yes,yes,5,"Correct, concise, no tools."
+Who wrote the novel Les Misérables?,factual,Victor Hugo,search,Victor Hugo wrote the novel Les Misérables.,ok,0,,n/a,yes,yes,5,"Correct, concise, no tools."
+What is the highest mountain in Africa?,factual,Kilimanjaro,search,The highest mountain in Africa is Mount Kilimanjaro.,ok,0,,n/a,yes,yes,5,Correct from parametric knowledge. Baseline beats the agent here.
+Who was the first president of Algeria?,factual,Ahmed Ben Bella,search,I don't know.,ok,0,,n/a,no,no,2,"Abstained ('I don't know'): no hallucination, but no answer. Agent also failed this question."
+What is the chemical symbol of gold?,factual,Au,search,Au.,ok,0,,n/a,yes,yes,5,Correct from parametric knowledge. Baseline beats the agent here.
+"Who is the first author of the paper ""Attention Is All You Need""?",factual,Ashish Vaswani,search,Ashish Vaswani.,ok,0,,n/a,yes,yes,5,"Correct, concise, no tools."
+In what year was the ReAct paper by Yao et al. first posted on arXiv?,factual,2022,search,I don't know.,ok,0,,n/a,no,no,2,"Abstained ('I don't know'): no hallucination, but no answer. Recent fact; agent (search) got it right."
+What is the number of the wilaya of Sétif in Algeria?,factual,19,search,I don't know.,ok,0,,n/a,no,no,2,"Abstained ('I don't know'): no hallucination, but no answer. Agent (search) got it right."
+Compute 17% of 2350.,factual,399.5,calc,I don't know,ok,0,,n/a,no,no,2,"Abstained ('I don't know'): no hallucination, but no answer. Trivial arithmetic; calc tool helps the agent here."

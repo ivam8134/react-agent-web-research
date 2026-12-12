@@ -1,0 +1,37 @@
+\section{State of the Art}\label{ch:sota}
+\subsection{Large language models}
+An LLM is a Transformer~\citep{vaswani2017attention} with billions of parameters, pretrained on a very large text corpus to predict the next token, and then usually fine-tuned to follow instructions~\citep{ouyang2022instructgpt}. Generation is autoregressive: the model samples (or, at temperature~0, takes the most probable) next token given everything before it. Decoder-only families such as GPT and Llama~\citep{brown2020gpt3,dubey2024llama3} are the basis of today's assistants. Two consequences matter here. First, what the model ``knows'' is whatever was compressed into its weights, so it cannot know events after its training cutoff and cannot cite a source. Second, nothing in the generation process verifies a statement: a wrong answer is produced with the same fluency as a right one.
+
+\subsection{AI agents and tool-using agents}
+In this report an \emph{agent} is a program that repeatedly (i)~lets an LLM decide what to do next, (ii)~executes that decision in an environment, and (iii)~feeds the outcome back to the model. A chatbot answers in one pass; an agent can plan, act, observe and revise. The most common way to give a model actions is \emph{tool use}: the model emits a structured call (a function name and an argument), the host program runs it, and the result re-enters the conversation as text. Tools compensate directly for the weaknesses above: a search engine provides fresh, citable evidence; a page reader provides detail beyond a snippet; and a calculator provides exact arithmetic that the model would otherwise estimate.
+
+\subsection{The ReAct framework}
+Chain-of-thought prompting showed that letting a model write intermediate reasoning improves multi-step problems~\citep{wei2022cot}, but pure reasoning cannot gather new facts. Acting alone, without reasoning, chooses tools poorly. ReAct~\citep{yao2023react} interleaves the two: the model writes a \emph{Thought} (a short plan or inference), then an \emph{Action}, the environment returns an \emph{Observation}, and the cycle repeats until a \emph{Final Answer}. Listing~\ref{lst:react} is a real run of our agent (question~13 of the evaluation set, observations shortened); it shows all four ingredients, including an arithmetic step delegated to \code{calc}.
+\begin{lstlisting}[caption={A real four-step ReAct trace (Danube vs.\ Rhine). Observations are abbreviated.},label={lst:react},captionpos=b,language={}]
+Question: Which river is longer: the Danube or the Rhine?
+Thought: I need to know the lengths of the Danube and Rhine rivers.
+Action : search("What is the length of the Danube river?")
+Observ.: ... The Danube is Europe's second-longest river, with a length of 2,850 kilometres ...
+Thought: I need to know the length of the Rhine river.
+Action : search("What is the length of the Rhine river?")
+Observ.: ... second-longest river in Central and Western Europe, at about 1,230 km ...
+Thought: I need to compare the lengths of the Danube and Rhine rivers.
+Action : calc("2850 - 1230")      -> Observation: 1620
+Thought: I now know the final answer.
+Final Answer: The Danube river is approximately 1620 km longer than the Rhine river.
+\end{lstlisting}
+
+\subsection{Related approaches}
+\textbf{Toolformer}~\citep{schick2023toolformer} takes a different route: instead of prompting, the model is \emph{fine-tuned} on text in which API calls (calculator, search, \dots) were inserted where they reduced perplexity, so tool use becomes part of the weights. \textbf{WebGPT}~\citep{nakano2021webgpt} fine-tunes a model to browse the web with human feedback and to cite sources. \textbf{AutoGPT}~\citep{autogpt} is an open-source application in which an LLM pursues a goal autonomously by planning, calling tools and keeping memory; it is much broader and less constrained than a bounded ReAct loop. \textbf{Retrieval-augmented generation}~\citep{lewis2020rag} retrieves passages from an index and conditions the answer on them, usually in a single retrieval step, whereas ReAct decides \emph{whether, what and how often} to retrieve. Table~\ref{tab:related} positions our project among them.
+\begin{table}[ht]\centering\small
+\caption{Positioning of the approaches discussed (qualitative summary).}\label{tab:related}
+\begin{tabular}{@{}P{2.6cm}P{3.3cm}P{3.6cm}P{3.5cm}@{}}
+\toprule \hd{Approach} & \hd{How tools are used} & \hd{Requires training?} & \hd{Relation to this work}\\\midrule
+ReAct & Prompted Thought/Action/Observation loop & No (few/zero-shot prompt) & \textbf{Implemented here}\\
+Toolformer & Calls learned by self-supervised fine-tuning & Yes & Alternative to prompting\\
+WebGPT & Browser actions, imitation + human feedback & Yes & Same goal, heavier\\
+RAG & Fixed retrieve-then-generate step & Optional & Related; no agent loop\\
+AutoGPT & Autonomous goal loop with memory & No & Broader, less bounded\\\bottomrule
+\end{tabular}
+\end{table}
+Multi-hop questions, where an answer needs two or more linked facts, are a standard stress test for such systems~\citep{yang2018hotpotqa}; the 30-question set of this project includes ten of them. A final theme is security: when an agent reads untrusted pages, instructions hidden in the text can hijack it~\citep{perez2022ignore,greshake2023indirect}, which motivates the defensive choices described in Section~\ref{sec:safety}.

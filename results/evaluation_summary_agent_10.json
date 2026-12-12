@@ -1,0 +1,31 @@
+{
+  "mode": "agent",
+  "overall": {
+    "questions": 10,
+    "reviewed": 10,
+    "success_rate": 0.7,
+    "auto_match_hint": 8,
+    "avg_steps": 4.6,
+    "tool_accuracy": 1.0,
+    "status_counts": {
+      "ok": 10
+    },
+    "human_score_avg": 3.6,
+    "human_rated": 10
+  },
+  "by_type": {
+    "factual": {
+      "questions": 10,
+      "reviewed": 10,
+      "success_rate": 0.7,
+      "auto_match_hint": 8,
+      "avg_steps": 4.6,
+      "tool_accuracy": 1.0,
+      "status_counts": {
+        "ok": 10
+      },
+      "human_score_avg": 3.6,
+      "human_rated": 10
+    }
+  }
+}

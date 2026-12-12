@@ -1,0 +1,12 @@
+﻿question,type,expected_answer,expected_tool,model_answer,status,steps,tools_used,tool_ok,auto_match,manual_correct,human_score,notes
+What is the capital city of Australia?,factual,Canberra,search,Canberra,ok,4,search,yes,yes,yes,5,Correct and concise.
+In what year did the Berlin Wall fall?,factual,1989,search,"I now know the final answer.
+Final Answer: The Berlin Wall fell on November 9, 1989.",ok,4,search search read,yes,yes,yes,4,Correct (1989) but 'I now know the final answer.' leaked into the output; fix answer extraction.
+Who wrote the novel Les Misérables?,factual,Victor Hugo,search,Victor Hugo wrote the novel Les Misérables.,ok,6,search search read,yes,yes,yes,5,Correct.
+What is the highest mountain in Africa?,factual,Kilimanjaro,search,"The height of Mount Kilimanjaro is 5,895 meters (19,341 feet) above sea level.",ok,5,search read calc search,yes,yes,no,2,"Gives Kilimanjaro's height, never states it is the highest mountain in Africa; auto_match is a false positive. Unnecessary calc call."
+Who was the first president of Algeria?,factual,Ahmed Ben Bella,search,I could not find enough evidence.,ok,4,search read,yes,no,no,1,Wrong: gave up although answer (Ahmed Ben Bella) is easy to find. Check search results / read step.
+What is the chemical symbol of gold?,factual,Au,search,I could not find enough evidence.,ok,5,search,yes,no,no,1,"Wrong: gave up on a trivial fact (Au). Likely retrieval/parsing failure, inspect trace."
+"Who is the first author of the paper ""Attention Is All You Need""?",factual,Ashish Vaswani,search,Ashish Vaswani,ok,7,search read calc search,yes,yes,yes,4,"Correct, but 7 steps and an unnecessary calc call."
+In what year was the ReAct paper by Yao et al. first posted on arXiv?,factual,2022,search,"The ReAct paper by Yao et al. was first posted on arXiv on October 6, 2022.",ok,3,search,yes,yes,yes,5,"Correct (arXiv submission 6 Oct 2022); efficient, 3 steps."
+What is the number of the wilaya of Sétif in Algeria?,factual,19,search,The number of the wilaya of Sétif in Algeria is 19.,ok,5,search search read calc,yes,yes,yes,4,"Correct (19), but unnecessary calc call and repeated search."
+Compute 17% of 2350.,factual,399.5,calc,399.5,ok,3,calc calc,yes,yes,yes,5,Correct (2350 x 0.17 = 399.5); right tool. calc called twice (redundant).

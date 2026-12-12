@@ -1,0 +1,31 @@
+﻿question,type,expected_answer,expected_tool,model_answer,status,steps,tools_used,tool_ok,sources,auto_match,manual_correct,human_score,notes
+"In what year was the paper ""Attention Is All You Need"" first posted on arXiv?",factual,2017,search,"The paper ""Attention Is All You Need"" was first posted on arXiv in 2017.",ok,1,search,n/a,,yes,yes,5,Correct.
+What is the arXiv identifier of the ReAct paper by Yao et al.?,factual,2210.03629,search,2210.03629,ok,1,search,n/a,,yes,yes,5,Correct.
+What is the capital city of Burkina Faso?,factual,Ouagadougou,search,Ouagadougou.,ok,1,search,n/a,,yes,yes,5,Correct.
+What is the atomic number of tungsten?,factual,74,search,The atomic number of tungsten is 74.,ok,1,search,n/a,,yes,yes,5,Correct.
+Who directed the film Parasite (2019)?,factual,Bong Joon-ho,search,Bong Joon Ho.,ok,1,search,n/a,,yes,yes,5,Correct.
+What does the acronym LoRA stand for in machine learning?,factual,Low-Rank Adaptation,search,"According to the search results, LoRA stands for Low-Rank Adaptation.",ok,1,search,n/a,,yes,yes,5,Correct.
+What is the longest river in Africa?,factual,Nile,search,"According to the search results, the longest river in Africa is the Nile River.",ok,1,search,n/a,,yes,yes,5,Re-run after a search error.
+In what year did Algeria gain independence from France?,factual,1962,search,"Algeria gained independence from France on July 5, 1962.",ok,1,search,n/a,,yes,yes,5,Correct.
+What is the ISO 3166-1 alpha-2 country code of Algeria?,factual,DZ,search,DZ.,ok,1,search,n/a,,yes,yes,5,Correct.
+Compute 23% of 1840.,factual,423.2,calc,I don't know.,ok,1,search,n/a,,no,no,2,Abstained on trivial arithmetic.
+Which has the larger area: Algeria or Argentina?,comparative,Argentina,search,"According to the search results, Argentina has a larger area than Algeria.",ok,1,search,n/a,,yes,yes,5,Re-run after a search error.
+Which mountain is higher: Mount Everest or K2?,comparative,Everest,search,"According to the search results, Mount Everest is higher than K2, standing at 8,848.86 meters (29,031.7 feet) compared to K2's 8,611 meters (28,251 feet).",ok,1,search,n/a,,yes,yes,5,Correct.
+Which river is longer: the Danube or the Rhine?,comparative,Danube,search,"According to the search results, the Danube is longer than the Rhine, with a length of 2,850 kilometers compared to the Rhine's 1,230 kilometers.",ok,1,search,n/a,,yes,yes,5,Correct.
+Which university was founded earlier: Harvard University or the University of Oxford?,comparative,Oxford,search,Oxford University was founded earlier.,ok,1,search,n/a,,yes,yes,5,Correct.
+Which country has the larger population: Canada or Australia?,comparative,Canada,search,Canada has the larger population.,ok,1,search,n/a,,yes,yes,5,Correct.
+Which planet has the larger diameter: Uranus or Neptune?,comparative,Uranus,search,"According to the search results, Uranus has a larger diameter than Neptune, with a diameter of 51,118 km compared to Neptune's 49,248 km.",ok,1,search,n/a,,yes,yes,5,Correct.
+Which was completed earlier: the Statue of Liberty or the Eiffel Tower?,comparative,Statue of Liberty,search,"The Statue of Liberty was completed earlier, in 1884, compared to the Eiffel Tower, which was completed in 1889.",ok,1,search,n/a,,yes,yes,5,Correct.
+Which country has the larger area: Japan or Italy?,comparative,Japan,search,"According to the search results, Japan has a larger area than Italy.",ok,1,search,n/a,,yes,yes,5,Correct.
+By how much does the atomic number of gold exceed the atomic number of silver?,comparative,32,search calc,"According to the search results, the atomic number of gold is 79 and the atomic number of silver is not specified in the search results, so I don't know.",ok,1,search,n/a,,no,no,2,Gave gold's number only; silver's not in results.
+Which programming language was first released earlier: Python or Java?,comparative,Python,search,"According to the search results, Python was developed in 1991, while Java was developed in 1995, so Python was first released earlier.",ok,1,search,n/a,,yes,yes,5,Correct.
+What is the capital city of the country that won the 2022 FIFA World Cup?,multi-hop,Buenos Aires,search,I don't know.,ok,1,search,n/a,,no,no,2,Abstained.
+In which country was the author of the novel Les Misérables born?,multi-hop,France,search,France.,ok,1,search,n/a,,yes,yes,5,Correct.
+Which river flows through the capital city of Hungary?,multi-hop,Danube,search,"The Danube River flows through the center of Hungary and its capital, Budapest.",ok,1,search,n/a,,yes,yes,5,Re-run after a search error.
+What is the currency of the country that hosted the 2016 Summer Olympics?,multi-hop,Brazilian real,search,I don't know.,ok,1,search,n/a,,no,no,2,Abstained.
+What is the capital city of the country that hosted the 2018 FIFA World Cup?,multi-hop,Moscow,search,Moscow.,ok,1,search,n/a,,yes,yes,5,Re-run after a search error.
+Who wrote the novel on which the film The Shining (1980) is based?,multi-hop,Stephen King,search,Stephen King.,ok,1,search,n/a,,yes,yes,5,Correct.
+Who was the president of the United States when the Berlin Wall fell?,multi-hop,George H. W. Bush,search,"According to the search results, the president of the United States when the Berlin Wall fell was George H.W. Bush.",ok,1,search,n/a,,no,yes,5,Correct; auto_match said no only because of 'H.W.' spacing.
+"How many years separate the arXiv posting of ""Attention Is All You Need"" and of the ReAct paper by Yao et al.?",multi-hop,5,search calc,I don't know.,ok,1,search,n/a,,no,no,2,Abstained.
+"What is the square root of the year Algeria gained independence, rounded to one decimal place?",multi-hop,44.3,search calc,I don't know.,ok,1,search,n/a,,no,no,2,Abstained.
+In which city is the museum that holds the Mona Lisa located?,multi-hop,Paris,search,Paris.,ok,1,search,n/a,,yes,yes,5,Correct.

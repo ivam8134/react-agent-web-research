@@ -1,0 +1,23 @@
+\section{Introduction}\label{ch:intro}
+\subsection{Context and motivation}
+Large language models (LLMs) now write code, summarise documents and answer questions in natural language~\citep{brown2020gpt3,ouyang2022instructgpt}. A plain chatbot, however, is a closed system. Its knowledge is frozen in its weights at training time; it has no way to check a claim against the world; and because it generates text one token at a time, it can produce a fluent but false statement or a wrong calculation without any signal that something went wrong. For questions about recent events, precise figures or quantities that must be computed, these properties are a serious handicap.
+
+An \emph{agent} addresses this by wrapping the model in a loop in which it may call external tools and read their results before answering. The ReAct pattern of Yao et~al.~\citep{yao2023react} makes this loop explicit: the model writes a short \emph{Thought}, chooses an \emph{Action} (a tool call), receives an \emph{Observation}, and repeats until it can give a \emph{Final Answer}. The reasoning decides which action to take, and the observation in turn corrects the reasoning. This project implements that pattern for web research and measures, honestly and on a small scale, what it brings compared with the same model used alone.
+
+\subsection{Problem statement and objectives}
+The course specification (Project~4, ``ReAct Agent with Tools for Web Research'') asks for an agent that can search the web, read pages and answer complex questions, that shows its reasoning as Thought $\rightarrow$ Action $\rightarrow$ Observation, and that handles multi-hop questions. It stresses robustness: bad search results, infinite loops and prompt injection in web pages; ``a good agent is not one that always succeeds, but one that knows when to stop''. Our objectives follow directly:
+\begin{enumerate}
+\item implement the ReAct loop with three tools (\code{search}, \code{read}, \code{calc}) using a \emph{local} LLM and no paid API;
+\item bound the agent's behaviour (maximum 8 steps, temperature 0, top-3 results, 3{,}000-character pages) and make failures non-fatal;
+\item record every run as a reusable trace with its sources;
+\item evaluate on a 30-question set (factual, comparative, multi-hop) against two baselines (the plain LLM, and a single search followed by one answer) using success rate, steps, tool accuracy and a 1--5 human score;
+\item analyse the failures with evidence from the traces rather than speculation.
+\end{enumerate}
+
+\subsection{Scope and statement of evidence}
+\begin{honestbox}[What this report does and does not claim]
+Every number in Chapter~\ref{ch:results} is computed from the repository's reviewed result files (\code{results\_agent\_30.csv}, \code{results\_baseline\_30.csv}, \code{results\_baseline\_search\_30.csv}, \code{agent\_traces\_30.jsonl}) or from the earlier 10-question run. The 38 unit tests use a \emph{fake} LLM and test control logic only; they are never presented as model results. The following were \emph{not} done and are therefore not reported: a full second-model comparison (Mistral completed only nine questions before the Ollama server stopped, Section~\ref{sec:mistral}; the optional OpenAI branch in \code{llm.py} was never run), repeated runs, and token or cost measurements. A small prompt-injection test with five fake hostile pages was run separately on Llama~3 and Mistral (Section~\ref{sec:inject}).
+\end{honestbox}
+
+\subsection{Organisation of the report}
+Chapter~\ref{ch:sota} gives the background; Chapter~\ref{ch:method} describes the architecture and the design of the loop and tools; Chapter~\ref{ch:impl} explains the Python implementation; Chapter~\ref{ch:setup} describes the evaluation protocol; Chapter~\ref{ch:results} presents the results; Chapter~\ref{ch:errors} analyses failures; Chapter~\ref{ch:concl} concludes. A declaration of AI assistance, the references and four appendices follow.

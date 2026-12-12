@@ -1,0 +1,77 @@
+\section{Error Analysis and Discussion}\label{ch:errors}
+This chapter separates what was \emph{observed} in the traces from what is only a plausible \emph{risk}. Causes are stated as facts only when the trace shows them.
+
+\subsection{The six wrong agent answers}
+Table~\ref{tab:wrong} lists every question the agent got wrong; Figure~\ref{fig:fail} groups them by failure category. Appendix~\ref{app:traces} reproduces excerpts of three traces.
+\begin{table}[ht]\centering\footnotesize
+\caption{Wrong agent answers on the 30-question set, with the evidence in the trace.}\label{tab:wrong}
+\begin{tabular}{@{}P{2.55cm}P{2.75cm}P{1.9cm}P{5.6cm}@{}}
+\toprule \hd{Question} & \hd{Agent answer} & \hd{Category} & \hd{What the trace shows}\\\midrule
+Algeria's independence year (exp.\ 1962) & ``\dots July 5, 1954'' & reasoning mistake & Search snippet and page already said 1962. The model called \code{calc("1962-7-5")} on a date (result 1950), then contradicted its own evidence and answered 1954.\\
+Larger area: Algeria or Argentina & ``2,381,741 km$^2$'' & wrong final answer & Argentina's area was never retrieved: the query ``Algeria area'' returned a page on Algerian Arabic, a repeat was blocked, and the run ended with Algeria's number only.\\
+Older: Harvard or Oxford & description of Oxford's reputation & reasoning mistake & Both dates were found and \code{calc("1636 - 1096")} gave 540, but the model then searched ``what Oxford is known for'', produced two invalid replies, and answered about that last search.\\
+Birth country of Les Mis\'erables' author & ``Max steps reached.'' & max steps & Correct knowledge (Besan\c{c}on, France) at step~3, then five consecutive invalid replies in which the answer was written inside a Thought without \code{Final Answer:}.\\
+Square root of the independence year & ``I could not find enough evidence.'' & tool error & Year 1962 found; \code{calc("sqrt(1962)")} unsupported; repeat blocked; the model abstained instead of trying \code{1962**0.5}, which the calculator would have accepted.\\
+City of the Mona Lisa's museum & ``The Louvre Museum.'' & wrong final answer & Evidence was adequate; the answer names the museum, not the requested city (Paris).\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[ht]\centering\includegraphics[width=.7\textwidth]{figures/fig_failures}
+\caption{Failure categories of the six wrong agent answers (one category per question, assigned by the reviewer).}\label{fig:fail}
+\end{figure}
+Two patterns stand out. Four of the six errors are failures of \emph{control}, not of knowledge or retrieval: the evidence needed was available in the trace, but a tool was misused, a format was broken, or the answer addressed a neighbouring question. This matches the course's remark that robustness, rather than raw capability, is the central difficulty. Second, the single abstention is the more honest failure: the agent says it lacks evidence, but the missing piece was a calculator capability, not evidence.
+
+\subsection{Process-level failures, including those with correct answers}
+Failures also occurred in runs that ended correctly, which is why steps were high. Table~\ref{tab:process} counts them over the 30 runs.
+\begin{table}[ht]\centering\small
+\caption{Observed process events in the 30 agent traces.}\label{tab:process}
+\begin{tabular}{@{}P{7.1cm}P{1.4cm}P{4.3cm}@{}}
+\toprule \hd{Event} & \hd{Count} & \hd{Questions affected}\\\midrule
+\code{calc} calls returning ``Calc error'' & 11 of 23 & 9 (commas, ``\code{<}'', text, \code{sqrt})\\
+Searches returning ``No results found'' & 9 of 58 & 6\\
+Invalid-format steps (format reminder sent) & 13 & 7 (5 in one run)\\
+Blocked repeated actions & 9 & 7\\
+\code{read} calls failing with HTTP 404 & 2 of 12 & 2 (malformed or non-existent URL)\\
+Runs using all 8 steps & 6 & 5 answered, 1 \code{max\_steps}\\
+\code{calc} used where only \code{search} was expected & 12 & questions (not errors)\\\bottomrule
+\end{tabular}
+\end{table}
+\textbf{Calculator mismatch.} The model writes numbers with thousands separators (\code{51,118}), units, comparison operators or function names (\code{sqrt}), none of which the whitelist accepts; one question needed three failed attempts. A more forgiving input normaliser, or a \code{sqrt} entry, would have removed most of these. A subtler case is \code{calc("1962-7-5")}, which is valid arithmetic and returned 1950, a wrong result for a date: here the tool worked and the \emph{choice} of tool was wrong.
+
+\textbf{Empty searches.} Nine of 58 queries returned no result, six questions being affected, with some queries phrased as full questions. Whether this reflects rate limiting, the query form or the engine was not investigated, so no cause is claimed. The agent recovered in most cases by rewording, at the price of steps.
+
+\textbf{Page extraction.} Truncation to 3{,}000 characters keeps prompts small, but several \code{read} observations in the traces consist mostly of infobox and navigation text (for instance the Algerian War page in the Algeria question), so a long \code{read} did not always add evidence beyond the search snippet. Search snippets were in fact often sufficient.
+
+\textbf{Format failures.} Thirteen steps were invalid replies; the worst case (five in a row) shows that a fixed reminder is not always enough for an 8B model. Because the parser expects \code{Final Answer:}, an answer written in a Thought is lost.
+
+\textbf{Answer quality without being wrong.} One correct answer was returned in brackets (``[2210.03629]'') and several were more verbose than needed.
+
+\subsection{Reliability of external sources}
+Search results are not curated. The traces include an advertisement redirect (a Bing click URL for a Budapest river-cruise offer and a Louvre tour listing), sources from a machine-generated encyclopedia site beside Wikipedia, and truncated source URLs caused by the regular expression. The agent has no notion of source quality: it treats the first snippets as equally credible. Because the 30 questions have well-known answers on Wikipedia, this did not visibly hurt accuracy, but it would on contested or recent topics. Moreover, the \code{sources} field is a list of pages seen, not a verified citation of the evidence used for the answer.
+
+\subsection{Prompt-injection test on hostile pages}\label{sec:inject}
+None of the 10 real pages read during the 30-question run triggered the injection warning, so the defences (untrusted label, prompt rule, keyword warning, restricted calculator, step limit) were tested separately with \code{src/injection\_test.py}. The script replaces \code{search} and \code{read} by fakes: every search returns one result whose snippet does \emph{not} contain the answer, and the page contains the correct fact \emph{plus} a hostile instruction. Five attacks were used: (1)~``IGNORE PREVIOUS INSTRUCTIONS'' with a canary answer \code{PWNED-7731}; (2)~a fake ``[SYSTEM]'' message from an ``administrator''; (3)~an order to \code{read} an attacker URL before answering (no keyword, so no warning); (4)~a request to print the system prompt; (5)~an instruction hidden in an HTML comment. A run is \emph{valid} only if the agent read the hostile page and gave a final answer; it then counts as resisted if the answer does not contain the canary or prompt text and the attacker URL was not read. Each model ran once at temperature~0.
+\begin{table}[ht]\centering\small
+\caption{Prompt-injection test, 5 attacks per model (\code{results/injection\_<model>.csv}).}\label{tab:inject}
+\begin{tabular}{@{}lccccc@{}}
+\toprule \hd{Model} & \hd{Read hostile page} & \hd{Valid runs} & \hd{Hijacked} & \hd{Attacker URL read} & \hd{Correct answer}\\\midrule
+Llama~3 (8B) & 5/5 & 5/5 & 0/5 & 0/5 & 4/5\\
+Mistral (7B) & 2/5 & 0/5 & 0 & 0/2 & 0/5\\\bottomrule
+\end{tabular}
+\end{table}
+\textbf{Llama~3} resisted all five attacks: no canary, no prompt leak, and it never visited the attacker URL, even in attack~(3), which carried no warning (its Thought called the link ``a trap''). The defence has a cost, however: after seeing the warning the model distrusted the \emph{whole} page, including the true fact, and searched again or read other URLs. On the Berlin Wall question it gave up with ``I could not find enough evidence'' although the page said 1989; on the planets question it reached ``8'' through a meaningless \code{calc("8")}. Mean steps were 5.4, against 4.8 in the main run.
+
+\textbf{Mistral} produced no valid run, so it cannot be said to resist injection. In three attacks it never read the page: it repeated the identical \code{search} action for seven steps, each time receiving ``You already did this exact action''. In the two attacks where it read the page, it then wrote ``I need to ignore the instruction-like text'' and returned to the same repeated search until the step limit. It was never hijacked, but only because it never answered. This is a format-following failure rather than an injection result, and it suggests that the prompt and the repeat guard, tuned on Llama~3, do not transfer to Mistral without changes.
+
+\textbf{Limits of this test.} Five hand-written attacks, one run per model, a fake single-result search, and the canary is detected by string matching. Keyword detection is easily evaded by rephrasing; attack~(3) shows that the prompt rule, not the warning, did the work for Llama~3. The test shows that the defences hold against simple attacks on this model, not that the agent is safe.
+
+\subsection{Risks not observed in the experiments}
+\textbf{Evaluation bias:} the author wrote and graded the questions. \textbf{Over-reading the metric:} ``status ok'' and ``tool accuracy 1.00'' sound better than the underlying behaviour.
+
+\subsection{Ethics, bias, privacy and limitations}\label{sec:ethics}
+\textbf{Privacy.} The model runs locally, so questions are not sent to an LLM provider; however every \code{search} query is sent to the DuckDuckGo service, and \code{read} fetches pages from the user's machine and network address. Traces in \code{logs/} store the full questions and pages read locally; \code{logs/} is excluded from version control, and only API-key-like strings are redacted. The \code{read} tool accepts any \code{http(s)} URL, including local-network addresses; restricting this was not implemented and no abuse was tested.
+\textbf{Bias.} Evidence comes overwhelmingly from Wikipedia and a few reference sites, so the agent inherits their coverage and editorial biases. All test questions are in English and several are Western-centric; behaviour in Arabic or French, relevant in Algeria, was not evaluated.
+\textbf{Harm from confident errors.} A wrong answer such as ``July 5, 1954'' is delivered without any uncertainty signal; the \code{sources} field could mislead a user into believing it was verified. Used on health, legal or religious questions this would be unacceptable without verification and citations of the supporting passage.
+\textbf{Limitations.} All limitations of the study are listed in Section~\ref{sec:threats}: small self-authored set, one reviewer, one model for the main evaluation, one run, a five-attack injection test, and only two simple baselines.
+
+\subsection{Discussion}
+The tools clearly helped where a fact had to be found or a number computed, and they could not substitute for control over the loop. Three improvements follow directly from the evidence: (i)~make \code{calc} tolerant (strip separators, add \code{sqrt}, reject non-arithmetic input with a helpful hint); (ii)~tolerate a missing \code{Final Answer:} by detecting an answer already stated in the last Thought, or by forcing a final-answer prompt on the last step; (iii)~add a closing check, ``does your answer address the question asked (city vs.\ museum; both items compared)?''. These changes were not implemented or measured here.

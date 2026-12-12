@@ -1,0 +1,21 @@
+{
+  "mode": "baseline",
+  "overall": {
+    "questions": 10,
+    "reviewed": 10,
+    "success_rate": 0.6,
+    "auto_match_hint": 6,
+    "human_score_avg": 3.8,
+    "human_rated": 10
+  },
+  "by_type": {
+    "factual": {
+      "questions": 10,
+      "reviewed": 10,
+      "success_rate": 0.6,
+      "auto_match_hint": 6,
+      "human_score_avg": 3.8,
+      "human_rated": 10
+    }
+  }
+}

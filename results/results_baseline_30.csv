@@ -1,0 +1,31 @@
+﻿question,type,expected_answer,expected_tool,model_answer,status,steps,tools_used,tool_ok,sources,auto_match,manual_correct,human_score,notes
+"In what year was the paper ""Attention Is All You Need"" first posted on arXiv?",factual,2017,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained (I don't know).
+What is the arXiv identifier of the ReAct paper by Yao et al.?,factual,2210.03629,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+What is the capital city of Burkina Faso?,factual,Ouagadougou,search,Ouagadougou.,ok,0,,n/a,,yes,yes,5,Correct.
+What is the atomic number of tungsten?,factual,74,search,The atomic number of tungsten is 74.,ok,0,,n/a,,yes,yes,5,Correct.
+Who directed the film Parasite (2019)?,factual,Bong Joon-ho,search,Bong Joon-ho directed the film Parasite (2019).,ok,0,,n/a,,yes,yes,5,Correct.
+What does the acronym LoRA stand for in machine learning?,factual,Low-Rank Adaptation,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+What is the longest river in Africa?,factual,Nile,search,The longest river in Africa is the Nile River.,ok,0,,n/a,,yes,yes,5,Correct.
+In what year did Algeria gain independence from France?,factual,1962,search,Algeria gained independence from France in 1962.,ok,0,,n/a,,yes,yes,5,Correct.
+What is the ISO 3166-1 alpha-2 country code of Algeria?,factual,DZ,search,DZ.,ok,0,,n/a,,yes,yes,5,Correct.
+Compute 23% of 1840.,factual,423.2,calc,I don't know,ok,0,,n/a,,no,no,2,Abstained on trivial arithmetic.
+Which has the larger area: Algeria or Argentina?,comparative,Argentina,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+Which mountain is higher: Mount Everest or K2?,comparative,Everest,search,Mount Everest is higher.,ok,0,,n/a,,yes,yes,5,Correct.
+Which river is longer: the Danube or the Rhine?,comparative,Danube,search,The Danube is longer.,ok,0,,n/a,,yes,yes,5,Correct.
+Which university was founded earlier: Harvard University or the University of Oxford?,comparative,Oxford,search,The University of Oxford was founded earlier.,ok,0,,n/a,,yes,yes,5,Correct.
+Which country has the larger population: Canada or Australia?,comparative,Canada,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+Which planet has the larger diameter: Uranus or Neptune?,comparative,Uranus,search,Neptune has the larger diameter.,ok,0,,n/a,,no,no,1,Wrong (Neptune); confident hallucination.
+Which was completed earlier: the Statue of Liberty or the Eiffel Tower?,comparative,Statue of Liberty,search,"The Eiffel Tower was completed earlier, in 1889.",ok,0,,n/a,,no,no,1,Wrong (Eiffel Tower earlier).
+Which country has the larger area: Japan or Italy?,comparative,Japan,search,Italy has a larger area than Japan.,ok,0,,n/a,,yes,no,1,WRONG: says Italy is larger than Japan; auto_match gave a false positive.
+By how much does the atomic number of gold exceed the atomic number of silver?,comparative,32,search calc,The atomic number of gold (79) exceeds the atomic number of silver (47) by 32.,ok,0,,n/a,,yes,yes,5,Correct (79-47=32).
+Which programming language was first released earlier: Python or Java?,comparative,Python,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+What is the capital city of the country that won the 2022 FIFA World Cup?,multi-hop,Buenos Aires,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+In which country was the author of the novel Les Misérables born?,multi-hop,France,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+Which river flows through the capital city of Hungary?,multi-hop,Danube,search,The Danube River flows through the capital city of Hungary.,ok,0,,n/a,,yes,yes,5,Correct.
+What is the currency of the country that hosted the 2016 Summer Olympics?,multi-hop,Brazilian real,search,"The currency of Brazil, which hosted the 2016 Summer Olympics, is the real.",ok,0,,n/a,,no,yes,5,Correct (Brazil real; auto_match said no only because of wording).
+What is the capital city of the country that hosted the 2018 FIFA World Cup?,multi-hop,Moscow,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+Who wrote the novel on which the film The Shining (1980) is based?,multi-hop,Stephen King,search,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+Who was the president of the United States when the Berlin Wall fell?,multi-hop,George H. W. Bush,search,Ronald Reagan was the president of the United States when the Berlin Wall fell.,ok,0,,n/a,,no,no,1,Wrong (Ronald Reagan; Bush was president in Nov 1989).
+"How many years separate the arXiv posting of ""Attention Is All You Need"" and of the ReAct paper by Yao et al.?",multi-hop,5,search calc,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+"What is the square root of the year Algeria gained independence, rounded to one decimal place?",multi-hop,44.3,search calc,I don't know.,ok,0,,n/a,,no,no,2,Abstained.
+In which city is the museum that holds the Mona Lisa located?,multi-hop,Paris,search,The museum that holds the Mona Lisa is located in Paris.,ok,0,,n/a,,yes,yes,5,Correct (Paris).

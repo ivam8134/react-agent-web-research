@@ -1,0 +1,103 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathpazo}
+\usepackage[scaled=.92]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.3cm,bottom=2.3cm,headheight=14pt]{geometry}
+\usepackage{microtype,setspace,enumitem,booktabs,array,longtable,multirow,needspace,graphicx,caption,float}
+\usepackage[table]{xcolor}
+\usepackage{pagecolor,pifont,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{titlesec,fancyhdr,titletoc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- palette (exact) ----------
+\definecolor{wwhite}{HTML}{F7F7F5}
+\definecolor{oran}{HTML}{F58235}
+\definecolor{sblue}{HTML}{4F86C6}
+\definecolor{lav}{HTML}{9B87D4}
+\definecolor{sage}{HTML}{67A88A}
+\definecolor{char}{HTML}{343434}
+\pagecolor{wwhite}\color{char}
+\hypersetup{colorlinks=true,linkcolor=sblue,citecolor=sblue,urlcolor=sblue,
+  pdftitle={ReAct Agent with Tools for Web Research},pdfsubject={LLM course final report, 2026--2027}}
+
+\setstretch{1.05}\setlength{\parskip}{.45em}\setcounter{tocdepth}{1}\setlength{\parindent}{0pt}
+\setlist{itemsep=.15em,topsep=.3em,parsep=0pt}
+\captionsetup{font={small,sf},labelfont={bf},labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{2em}
+
+% ---------- headings ----------
+\titleformat{\section}{\Large\sffamily\bfseries\color{black}}{Chapter \thesection}{.8em}{}
+\titlespacing*{\section}{0pt}{1.1em}{.6em}
+\titleformat{\subsection}{\large\sffamily\bfseries\color{black}}{\thesubsection}{.7em}{}
+\titlespacing*{\subsection}{0pt}{1.0em}{.3em}
+\titleformat{\subsubsection}{\normalsize\sffamily\bfseries\color{black}}{\thesubsubsection}{.6em}{}
+\titlespacing*{\subsubsection}{0pt}{.7em}{.2em}
+
+
+% ---------- header / footer ----------
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{.4pt}\renewcommand{\headrule}{\hbox to\headwidth{\color{char!45}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\small\sffamily\color{char}ReAct Agent with Tools for Web Research}
+\fancyhead[R]{\small\sffamily\color{char}LLM Final Project 2026--2027}
+\fancyfoot[C]{\small\sffamily\color{char}\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\sffamily\color{char}\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- boxes ----------
+\tcbset{enhanced,breakable,boxrule=0pt,frame hidden,arc=1.5pt,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  fonttitle=\sffamily\bfseries\small,colback=wwhite!92!char,before skip=.6em,after skip=.8em}
+\newtcolorbox{keybox}[1][]{colframe=oran,colbacktitle=oran,borderline west={2.5pt}{0pt}{oran},coltitle=white,#1}
+\newtcolorbox{honestbox}[1][]{borderline west={2.5pt}{0pt}{sage},colbacktitle=sage,coltitle=white,title={#1}}
+\newtcolorbox{notebox}[1][]{borderline west={2.5pt}{0pt}{lav},colbacktitle=lav,coltitle=white,title={#1}}
+
+% ---------- code ----------
+\lstdefinestyle{code}{basicstyle=\ttfamily\footnotesize\color{char},backgroundcolor=\color{wwhite!90!char},
+  keywordstyle=\color{lav}\bfseries,commentstyle=\color{sage}\itshape,stringstyle=\color{oran},
+  frame=none,xleftmargin=6pt,xrightmargin=6pt,aboveskip=.5em,belowskip=.7em,breaklines=true,columns=fullflexible,
+  showstringspaces=false,keepspaces=true,upquote=true,literate={é}{{\'e}}1}
+\lstset{style=code,language=Python}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\hd}[1]{\cellcolor{sblue!22}\sffamily\bfseries #1}
+\newcommand{\ok}{\textcolor{sage}{\ding{51}}}
+\newcommand{\no}{\textcolor{oran}{\textbf{$\times$}}}
+
+% ---------- tikz styles ----------
+\tikzset{
+ llm/.style={rectangle,rounded corners=3pt,draw=lav,fill=lav!18,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ tool/.style={rectangle,rounded corners=3pt,draw=sblue,fill=sblue!16,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ obs/.style={rectangle,rounded corners=3pt,draw=sage,fill=sage!18,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ acc/.style={rectangle,rounded corners=3pt,draw=oran,fill=oran!14,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ plain/.style={rectangle,rounded corners=3pt,draw=char!60,fill=wwhite,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ flow/.style={-{Stealth[length=2.2mm]},thick,color=char!75},
+ flowo/.style={-{Stealth[length=2.2mm]},thick,color=oran},
+ lbl/.style={font=\sffamily\scriptsize,color=char}
+}
+
+\begin{document}
+\input{chapters/cover}
+\pagenumbering{roman}
+\input{chapters/abstract}
+\clearpage\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/ch1}
+\input{chapters/ch2}
+\input{chapters/ch3}
+\input{chapters/ch4}
+\input{chapters/ch5}
+\input{chapters/ch6}
+\input{chapters/ch7}
+\input{chapters/ch8}
+\input{chapters/declaration}
+\bibliographystyle{plainnat}
+{\small\bibliography{references}}
+\input{chapters/appendix}
+\end{document}

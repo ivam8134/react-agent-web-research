@@ -1,0 +1,30 @@
+\documentclass[border=10pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=.92]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{xcolor,tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+% ---------- palette (exact) ----------
+\definecolor{wwhite}{HTML}{F7F7F5}
+\definecolor{oran}{HTML}{F58235}
+\definecolor{sblue}{HTML}{4F86C6}
+\definecolor{lav}{HTML}{9B87D4}
+\definecolor{sage}{HTML}{67A88A}
+\definecolor{char}{HTML}{343434}
+\newcommand{\code}[1]{\texttt{#1}}
+% ---------- tikz styles ----------
+\tikzset{
+ llm/.style={rectangle,rounded corners=3pt,draw=lav,fill=lav!18,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ tool/.style={rectangle,rounded corners=3pt,draw=sblue,fill=sblue!16,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ obs/.style={rectangle,rounded corners=3pt,draw=sage,fill=sage!18,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ acc/.style={rectangle,rounded corners=3pt,draw=oran,fill=oran!14,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ plain/.style={rectangle,rounded corners=3pt,draw=char!60,fill=wwhite,text=char,align=center,minimum height=8mm,font=\sffamily\small,inner sep=4pt},
+ flow/.style={-{Stealth[length=2.2mm]},thick,color=char!75},
+ flowo/.style={-{Stealth[length=2.2mm]},thick,color=oran},
+ lbl/.style={font=\sffamily\scriptsize,color=char}
+}
+
+
+\begin{document}
+\input{arch_tikz}
+\end{document}

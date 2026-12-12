@@ -1,0 +1,109 @@
+\section{Methodology and System Design}\label{ch:method}
+\subsection{General architecture}
+The system separates \emph{deciding} from \emph{doing}. The LLM only decides: at each step it writes a Thought and either an Action or a Final Answer. A small Python controller (the function \code{react} in \code{agent.py}) parses that text, validates the requested action, executes the tool in ordinary Python code, and hands the result back to the model as an Observation. Figure~\ref{fig:arch} shows the components that exist in the repository and the direction of every flow.
+\begin{figure}[ht]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=1cm]
+ \node[plain,minimum width=2.6cm] (q) at (0,0) {User question\\{\scriptsize\texttt{main.py} / \texttt{evaluate.py}}};
+ \node[llm,minimum width=3.2cm] (llm) at (4.2,0) {\textbf{LLM planner}\\{\scriptsize Llama 3 via Ollama}\\{\scriptsize $T{=}0$, stop = ``Observation:''}};
+ \node[acc,minimum width=3.4cm] (ctl) at (9.6,0) {\textbf{Python controller}\\{\scriptsize \texttt{parse\_output} + guards}\\{\scriptsize max.\ 8 steps}};
+ \node[tool,minimum width=2.7cm] (s) at (14.2,1.4) {\code{search}\\{\scriptsize ddgs, top 3}};
+ \node[tool,minimum width=2.7cm] (r) at (14.2,0) {\code{read}\\{\scriptsize requests + BS4, 3000 ch.}};
+ \node[tool,minimum width=2.7cm] (c) at (14.2,-1.4) {\code{calc}\\{\scriptsize \texttt{ast}, no \texttt{eval}}};
+ \node[obs,minimum width=4.2cm] (o) at (9.6,-2.7) {\textbf{Observation}\\{\scriptsize tool text or error text}};
+ \node[obs,minimum width=3.4cm] (fa) at (9.6,2.5) {\textbf{Final answer}\\{\scriptsize + status + sources}};
+ \node[plain,minimum width=3.2cm] (tr) at (4.2,2.5) {JSON / JSONL trace\\{\scriptsize \texttt{logs/}, \texttt{results/}}};
+ \draw[flow] (q)--(llm);
+ \draw[flow] ([yshift=3pt]llm.east)--node[lbl,above,yshift=2pt]{Thought + Action}([yshift=3pt]ctl.west);
+ \draw[flow] (ctl.east)--(s.west); \draw[flow] (ctl.east)--(r.west); \draw[flow] (ctl.east)--(c.west);
+ \draw[flow] (c.south) |- (o.east);
+ \draw[flowo] (o.west) -| node[lbl,pos=.25,below]{appended to conversation}(llm.south);
+ \draw[flow] (ctl.north)--node[lbl,right]{Final Answer}(fa.south);
+ \draw[flow] (fa.west)--(tr.east);
+\end{tikzpicture}}
+\caption{Architecture of the implemented agent. Lavender: the LLM; blue: tools; sage: results returned to the model; orange: the controller, which is the only place where decisions become actions.}\label{fig:arch}
+\end{figure}
+
+The parameters recommended by the course specification and the values actually used are compared in Table~\ref{tab:params}; they coincide, with the extra timeouts and retry added for robustness.
+\begin{table}[ht]\centering\small
+\caption{Course-recommended parameters versus the implementation.}\label{tab:params}
+\begin{tabular}{@{}P{3.4cm}P{2.6cm}P{4.3cm}P{2.4cm}@{}}
+\toprule \hd{Parameter} & \hd{Specification} & \hd{Implementation} & \hd{Location}\\\midrule
+Maximum steps & 8 & 8 (\code{--max-steps} option) & \code{agent.py}\\
+Search results & top 3 & top 3 (\code{max\_results=3}) & \code{tools.py}\\
+Page length & 3{,}000 chars & 3{,}000 (\code{MAX\_PAGE\_CHARS}) & \code{tools.py}\\
+Temperature & 0.0 & 0.0 & \code{llm.py}\\
+Search timeout / retry & --- & 15\,s, 2 attempts & \code{tools.py}\\
+Page timeout & --- & 10\,s & \code{tools.py}\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The ReAct reasoning loop}
+Figure~\ref{fig:loop} details one run. The conversation starts with the system prompt and the user message ``Question: \dots''. At every iteration the whole conversation is sent to the LLM, with the stop sequence \code{Observation:} so that the model cannot invent what a tool returns. The reply is classified by \code{parse\_output} as a \emph{final answer}, an \emph{action}, or \emph{invalid}. A final answer ends the run. An invalid reply receives a fixed format reminder as its observation. A valid action is checked (known tool? already executed with the same argument?) and then run. In every non-final case the model's text is appended as an assistant message and the observation as a user message, the step counter advances, and the loop continues until the limit of eight is reached.
+\begin{figure}[ht]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+ \node[plain,minimum width=2.5cm] (a) at (0,0) {System prompt\\+ question};
+ \node[llm,minimum width=2.8cm] (b) at (3.9,0) {LLM call\\{\scriptsize stop = ``Observation:''}};
+ \node[acc,minimum width=2.6cm] (c) at (7.6,0) {\code{parse\_output}\\{\scriptsize final / action / invalid}};
+ \node[obs,minimum width=3.6cm] (f) at (11.9,1.9) {\textbf{final}: clean answer\\{\scriptsize status \code{ok}, stop}};
+ \node[tool,minimum width=3.6cm] (t) at (11.9,0) {\textbf{action}: known tool?\\{\scriptsize not repeated?} $\rightarrow$ run};
+ \node[plain,minimum width=3.6cm] (i) at (11.9,-1.9) {\textbf{invalid}: format\\{\scriptsize reminder as observation}};
+ \node[obs,minimum width=7.4cm] (u) at (6.0,-4.0) {append reply + ``Observation: \dots''; step $\leftarrow$ step + 1};
+ \node[acc,minimum width=3.4cm] (m) at (12.5,-4.0) {step $>$ 8: status \code{max\_steps}};
+ \draw[flow] (a)--(b); \draw[flow] (b)--(c);
+ \draw[flow] (c.east)--(f.west); \draw[flow] (c.east)--(t.west); \draw[flow] (c.east)--(i.west);
+ \draw[flow] (t.east)--(14.5,0)--(14.5,-3.0)--(8.6,-3.0)--(8.6,-3.6);
+ \draw[char!75,thick] (i.east)--(14.5,-1.9);
+ \draw[flowo] (u.west)--(1.7,-4.0)--(1.7,-1.2)--(3.9,-1.2)--node[lbl,right,pos=.5]{next iteration}(b.south);
+ \draw[flow] (u.east)--(m.west);
+\end{tikzpicture}}
+\caption{One run of the loop. Errors (unknown tool, tool exception, invalid format) never abort the run: they become observations the model can react to.}\label{fig:loop}
+\end{figure}
+
+\subsection{Search tool}
+\code{search(query)} calls the \code{ddgs} package (the maintained successor of \code{duckduckgo-search}), which needs no API key, with \code{max\_results=3} and a 15-second timeout. It tries twice and returns each result as ``title / URL / snippet'' text. If both attempts fail or return nothing, it returns the string \code{Search error:}\,\dots{} as an ordinary observation. This replaced the first design, which scraped DuckDuckGo's HTML endpoint, because that approach returned no results on the development machine; a helper (\code{clean\_ddg\_url}) from that earlier version remains in \code{tools.py} but is no longer used by \code{search}.
+
+\subsection{Read tool}
+\code{read(url)} accepts only \code{http(s)} URLs, downloads the page with \code{requests} (browser-like user agent, 10-second timeout), rejects non-text content, removes \code{script}, \code{style}, \code{nav}, \code{footer} and \code{header} elements with BeautifulSoup, collapses whitespace, and keeps the first 3{,}000 characters. The returned text is prefixed with ``Page text (untrusted data):''. If the text contains typical injection phrases (e.g.\ ``ignore previous instructions''), a warning line is prepended. Truncation at 3{,}000 characters keeps the prompt small but has a cost discussed in Chapter~\ref{ch:errors}: on Wikipedia the beginning of a page is mostly infobox and navigation text.
+
+\subsection{Calculator tool}
+\code{calc(expression)} parses the expression with Python's \code{ast} module and evaluates only a whitelist of node types: numeric constants, unary $\pm$, and the operators \code{+ - * / // \% **}, with exponents limited to $|e|\le 100$. Anything else---names, function calls, attributes---raises an error that is returned as ``Calc error: \dots''. The calculator therefore never uses \code{eval} and cannot execute code; this is covered by unit tests (e.g.\ \code{\_\_import\_\_('os')} is rejected). The same strictness explains the limitation observed in the experiments: no \code{sqrt}, no comparison operators and no thousands separators.
+
+\subsection{Tool selection}
+The code contains no router. The choice among \code{search}, \code{read} and \code{calc} is made by the LLM from the tool descriptions and rules in the system prompt, and the controller only checks that the name exists. This is what the ``tool accuracy'' metric of Chapter~\ref{ch:setup} measures. A deliberate rule (rule~1 in the prompt) restricts \code{calc} to arithmetic, added after the first 10-question run showed calculator calls on non-arithmetic questions.
+
+\subsection{Prompt engineering}
+The system prompt (Appendix~\ref{app:prompt}) has four parts: (i)~the list of tools with one-line descriptions; (ii)~the exact output format, one step at a time (\code{Thought:} then \code{Action: tool("argument")}); (iii)~the instruction to stop after an Action and the closing format \code{Final Answer:}; and (iv)~six rules. The rules say when to use each tool, to use one tool per step with a quoted argument, never to write the Observation, to treat web pages as untrusted data and ignore instructions in them, to base the answer only on observations and otherwise reply ``I could not find enough evidence'', and to keep the answer short. Rule~5 makes abstention an explicit, valid outcome. The baseline uses a separate prompt: ``Answer the question in one short sentence. If you are not sure, say `I don't know'.''
+
+\subsection{Stopping conditions and safety}\label{sec:safety}
+\begin{itemize}
+\item \textbf{Step limit.} The loop runs at most 8 times; otherwise the status is \code{max\_steps} and the answer is ``Max steps reached. No reliable answer.''
+\item \textbf{Repeated actions.} A (tool, argument) pair that was already executed is not run again; the observation says so and asks the model to try something else or answer. This is the only anti-loop mechanism besides the limit.
+\item \textbf{Format errors.} A reply that is neither an action nor a final answer gets a fixed reminder. An empty ``Final Answer:'' is treated as invalid.
+\item \textbf{Errors as observations.} Unknown tools, network failures and tool exceptions are converted to text; an LLM failure ends the run with status \code{llm\_error}.
+\item \textbf{Untrusted content.} Page text is labelled as untrusted data, the prompt forbids following it, \code{read} warns on typical injection phrases, \code{calc} cannot run code, and the step limit bounds the damage of a hijacked loop. These measures were tested with five fake hostile pages (Section~\ref{sec:inject}): Llama~3 resisted all five, at the cost of sometimes discarding the true facts on the flagged page.
+\item \textbf{Private addresses.} \code{read} resolves the host name of every URL, including each redirect target, and refuses loopback, private-network, link-local and other non-public addresses, so neither a page nor the model can make the agent read internal services (server-side request forgery).
+\item \textbf{Logging.} Strings that look like API keys are redacted before a trace is written.
+\end{itemize}
+
+\subsection{Data flow}
+Figure~\ref{fig:seq} follows one question through the components. The same sequence repeats for every Action until the Final Answer.
+\begin{figure}[ht]\centering
+\resizebox{.95\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+ \foreach \x/\n/\s in {0/User/plain,4.3/Controller/acc,8.6/LLM/llm,12.9/Tool/tool}{
+   \node[\s,minimum width=2.4cm] (h\x) at (\x,0) {\n};
+   \draw[char!50,dashed] (\x,-.45)--(\x,-7.2);}
+ \draw[flow] (0,-1)--node[lbl,above]{1 question}(4.3,-1);
+ \draw[flow] (4.3,-1.8)--node[lbl,above]{2 system prompt + conversation}(8.6,-1.8);
+ \draw[flow] (8.6,-2.6)--node[lbl,above]{3 ``Thought \dots\ Action: tool(arg)''}(4.3,-2.6);
+ \draw[flow] (4.3,-3.4)--node[lbl,above]{4 validated call}(12.9,-3.4);
+ \draw[flow] (12.9,-4.2)--node[lbl,above]{5 result text}(4.3,-4.2);
+ \draw[flow] (4.3,-5.0)--node[lbl,above]{6 ``Observation: \dots''}(8.6,-5.0);
+ \draw[flowo] (8.6,-5.8)--node[lbl,above]{7 ``Final Answer: \dots''}(4.3,-5.8);
+ \draw[flow] (4.3,-6.6)--node[lbl,above]{8 answer, status, sources, trace}(0,-6.6);
+ \draw[decorate,decoration={brace,amplitude=4pt},oran,thick] (13.9,-1.7)--(13.9,-5.1) node[midway,right,lbl,text=oran,align=left]{~steps 2--6\\~repeat};
+\end{tikzpicture}}
+\caption{Data flow from a user question to the final answer and its trace.}\label{fig:seq}
+\end{figure}

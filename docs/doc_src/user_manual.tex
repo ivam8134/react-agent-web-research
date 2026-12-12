@@ -1,0 +1,360 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\docname}{User Manual}
+\input{preamble}
+% ------------------------------------------------------------------
+% Manual style: pastel palette of the web app, light and airy pages
+% ------------------------------------------------------------------
+\definecolor{ink}{HTML}{2F2A47}\definecolor{ink2}{HTML}{5A5377}\definecolor{ink3}{HTML}{8F88A8}
+\definecolor{mlav}{HTML}{9B84E0}\definecolor{mlavl}{HTML}{EDE5FF}\definecolor{mlavx}{HTML}{F7F3FF}
+\definecolor{mpink}{HTML}{E2799F}\definecolor{mpinkl}{HTML}{FFE3EE}
+\definecolor{mmint}{HTML}{4FBF93}\definecolor{mmintl}{HTML}{D9F5E9}
+\definecolor{mpeach}{HTML}{F39A5E}\definecolor{mpeachl}{HTML}{FFE8D7}
+\nopagecolor\color{ink}
+\hypersetup{pdfauthor={Ahmia Ikram},colorlinks=true,linkcolor=ink,urlcolor=mlav!80!black}
+
+\titleformat{\section}[block]{\sffamily}
+  {\fontsize{34}{34}\selectfont\color{mlav!55}\bfseries\two{\thesection}}
+  {14pt}{\Large\bfseries\color{ink}}[\vspace{-6pt}{\color{mpink!60}\rule{3.2cm}{1.4pt}}]
+\titlecontents{section}[2.4em]{\addvspace{.55em}\sffamily}
+  {\contentslabel[{\color{mlav}\bfseries\two{\thecontentslabel}}]{2.4em}}{}
+  {{\color{mlav!40}\titlerule*[.7em]{.}}\color{ink}\thecontentspage}
+\newcommand{\two}[1]{\ifnum#1<10 0\fi#1}
+\titlespacing*{\section}{0pt}{1.6em}{1em}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{ink}}{{\color{mpink}\thesubsection}}{.6em}{}
+\titlespacing*{\subsection}{0pt}{1.2em}{.35em}
+
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\small\sffamily\color{ink3}ReAct Research Studio \textperiodcentered\ User Manual}
+
+\fancyfoot[R]{\sffamily\small\colorbox{mlavl}{\color{ink}\,\thepage\,}}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\sffamily\small\colorbox{mlavl}{\color{ink}\,\thepage\,}}}
+
+% buttons and keys of the interface
+\newtcbox{\ui}{on line,boxrule=0pt,arc=5pt,colback=mlavl,coltext=ink,left=3pt,right=3pt,top=0.5pt,bottom=0.5pt,fontupper=\sffamily\small\bfseries}
+\newtcbox{\kbd}{on line,boxrule=.5pt,arc=3pt,colframe=ink3,colback=white,coltext=ink,left=2pt,right=2pt,top=0pt,bottom=0pt,fontupper=\ttfamily\footnotesize}
+\newcommand{\lab}[2]{{\sffamily\footnotesize\bfseries\color{#1}#2}}
+
+% code: soft lavender block with a coloured edge
+\lstset{style=code,language={},basicstyle=\ttfamily\footnotesize\color{ink},backgroundcolor=\color{mlavx},
+  frame=leftline,framerule=2.4pt,rulecolor=\color{mlav!70},xleftmargin=10pt,framexleftmargin=6pt,
+  commentstyle=\color{ink3},aboveskip=.6em,belowskip=.8em}
+
+% tables
+\renewcommand{\hd}[1]{\sffamily\small\bfseries\color{ink}#1}
+\rowcolors{2}{mlavx}{white}
+\renewcommand{\arraystretch}{1.3}
+
+% figures: thin frame, caption in small sans
+\captionsetup{font={small,sf,color=ink2},labelfont={bf,color=mpink!90!black},labelsep=quad,skip=6pt}
+\DeclareCaptionFont{color=ink2}{\color{ink2}}
+\newcommand{\shot}[2][.9\textwidth]{{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.6pt}\color{mlav!45}\fbox{\includegraphics[width=#1]{#2}}}}
+
+% quick-start cards
+\newtcolorbox{step}[2]{enhanced,boxrule=0pt,arc=8pt,colback=#1,left=8pt,right=8pt,top=8pt,bottom=8pt,
+  equal height group=qs,fontupper=\small\raggedright,title={\sffamily\bfseries #2},coltitle=ink,colbacktitle=#1,
+  toptitle=2pt,bottomtitle=0pt,titlerule=0pt}
+
+\newenvironment{note}{\par\smallskip\noindent\begin{minipage}{\linewidth}\color{ink2}\small
+  {\color{mpeach}\rule[-.2em]{2.2pt}{1.1em}}\hspace{6pt}\ignorespaces}{\end{minipage}\par\smallskip}
+
+\makeatletter\newcommand{\mytoc}{\@starttoc{toc}}\makeatother
+\begin{document}
+\input{cover}
+\pagenumbering{arabic}
+{\sffamily\Large\bfseries Contents}\par\medskip
+\mytoc
+\vspace{3.2em}
+{\sffamily\bfseries\color{ink}Quick start on Kali Linux}\par\medskip
+\noindent\begin{minipage}[t]{.315\textwidth}\begin{step}{mlavl}{1\enspace Install once}
+{\scriptsize\texttt{curl -fsSL https://ollama.com/\\install.sh | sh}\\[3pt]\texttt{ollama pull llama3}}\end{step}\end{minipage}\hfill
+\begin{minipage}[t]{.315\textwidth}\begin{step}{mpinkl}{2\enspace Start}
+In the project folder:\\[2pt]\texttt{./run\_app.sh}\\[2pt]The browser opens by itself.\end{step}\end{minipage}\hfill
+\begin{minipage}[t]{.315\textwidth}\begin{step}{mmintl}{3\enspace Ask}
+Type a question, press \kbd{Enter} and watch the Thought, Action and Observation steps.\end{step}\end{minipage}
+\clearpage
+
+\needspace{12\baselineskip}\section{What the program does}
+The ReAct agent answers factual, comparative and multi-step questions. It can search the web, read a page and
+do a calculation, and it shows every step of its reasoning: a \emph{Thought}, an \emph{Action} (the tool it calls)
+and an \emph{Observation} (what the tool returned), until it writes a \emph{Final Answer} or reaches the step limit.
+
+Everything runs on your own computer with a free local model (Llama~3 through Ollama). No account and no API key
+are needed. Internet access is needed only for the web search and for reading pages.
+
+The project has three ways to use it:
+\begin{itemize}
+\item \textbf{ReAct Research Studio}, a web interface (Section~\ref{sec:web}). This is the one to use for a demonstration.
+\item The command line (Section~\ref{sec:cli}).
+\item The evaluation scripts, which run the 30 test questions (Section~\ref{sec:eval}).
+\end{itemize}
+
+\needspace{12\baselineskip}\section{Requirements}
+\begin{itemize}
+\item Kali Linux (or another Debian-based Linux). Windows and macOS also work with the manual installation in Section~\ref{sec:manual}.
+\item About 8\,GB of RAM and 6\,GB of free disk space for the model.
+\item Python 3.10 or newer (Kali ships with a recent Python 3).
+\item Ollama, from \url{https://ollama.com}.
+\item The project folder: \code{03\_CODE} on the flash drive, or a clone of the Git repository.
+\end{itemize}
+
+\needspace{12\baselineskip}\section{Installation and start on Kali Linux}
+\subsection{Install Ollama and the model (once)}
+\begin{lstlisting}
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull llama3          # about 4.7 GB
+\end{lstlisting}
+
+\subsection{Start the application}
+Open a terminal in the project folder (the one that contains \code{README.md} and \code{run\_app.sh}) and run:
+\begin{lstlisting}
+chmod +x run_app.sh         # only the first time
+./run_app.sh
+\end{lstlisting}
+The script does the following, in this order:
+\begin{enumerate}
+\item checks that Python 3.10 or newer is installed;
+\item creates a virtual environment in \code{venv/} and installs the packages of \code{requirements-app.txt} (first run only; Kali does not allow \code{pip} to install into the system Python, which is why a virtual environment is used);
+\item starts \code{ollama serve} in the background if Ollama is not already running (its log goes to \code{logs/ollama.log});
+\item checks that \code{llama3:latest} is installed, and offers to download it if it is not;
+\item starts the web server and opens \url{http://127.0.0.1:8765} in the browser.
+\end{enumerate}
+Stop the application with \kbd{Ctrl}+\kbd{C} in the terminal.
+
+Useful options: \code{./run\_app.sh --port 8800} (another port), \code{--no-browser} (do not open the browser),
+\code{--full} (also install \code{requirements.txt}, needed for the notebook and the charts).
+The environment variables \code{OLLAMA\_HOST} and \code{REACT\_MODEL} change the Ollama address
+(default \code{http://localhost:11434}) and the default model (default \code{llama3:latest}).
+
+\subsection{Manual installation (any system)}\label{sec:manual}
+\begin{lstlisting}
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python src/web.py                 # then open http://127.0.0.1:8765
+\end{lstlisting}
+\begin{note}To check the installation, run \code{python -m pytest -q}. It should print \code{38 passed}. The tests need
+neither internet nor Ollama.\end{note}
+
+\clearpage
+\needspace{12\baselineskip}\section{ReAct Research Studio (web interface)}\label{sec:web}
+
+\subsection{The sidebar}
+\begin{minipage}[t]{.32\textwidth}\vspace{0pt}
+\includegraphics[width=\linewidth]{fig_sidebar.jpg}
+\captionof{figure}{The sidebar. Here Ollama is not running, so the box is red.}\label{fig:sidebar}
+\end{minipage}\hfill
+\begin{minipage}[t]{.63\textwidth}\vspace{0pt}
+\begin{description}[leftmargin=0pt,itemsep=.35em]
+\item[New research] clears the conversation and shows the start screen again.
+\item[Provider] the model server. Ollama (local) is the only provider in this version.
+\item[Connection box] green with the Ollama version and the number of installed models when Ollama answers;
+red with the command to run when it does not (Figure~\ref{fig:sidebar}). It is checked every 20 seconds.
+\item[Model] the list comes from Ollama itself (\code{ollama list}). The button next to it reloads the list,
+for example after \code{ollama pull mistral}.
+\item[Max steps] maximum number of Thought/Action/Observation steps, from 1 to 15. The project uses 8.
+\item[Temperature] 0 gives the same answer each time for the same question. The project uses 0.
+The small arrow next to each field puts the default value back.
+\item[Save JSON trace] when ticked, each run is saved in \code{logs/}.
+\item[Recent] the questions you asked on this computer. Click one to show its saved trace again.
+\item[Project] the other pages: Trace explorer, Evaluation and How it works.
+\end{description}
+\end{minipage}
+
+\subsection{Asking a question}
+\begin{figure}[H]\centering
+\shot{fig_welcome.jpg}
+\caption{Start screen.}\label{fig:welcome}
+\end{figure}
+\begin{enumerate}
+\item Type a question in the box and press \kbd{Enter} (or click \ui{Ask}). \kbd{Shift}+\kbd{Enter} adds a new line.
+\item Or click one of the examples under the box. The examples are not prepared answers: they are sent to the
+agent exactly like a typed question.
+\item While the agent works, the \ui{Ask} button becomes \ui{Stop}. Stop takes effect after the current model call.
+\end{enumerate}
+The status line under the box shows what is happening, first during the run and then at the end:
+\begin{lstlisting}
+status=running | step=2/8 | elapsed=14.2s
+status=ok | steps=3 | elapsed=25.40s | trace=logs/trace_20261212_190312_4b1c9e2a.json
+\end{lstlisting}
+A question usually takes from a few seconds to a few minutes, depending on the computer and the number of steps.
+The first question after starting Ollama is slower because the model is loaded into memory.
+
+\subsection{Reading the steps}
+Under the question, the block \ui{Show thinking \& web actions} lists every step (Figure~\ref{fig:run}).
+Its title gives the number of steps, the number of searches and the time. Click the title to fold or unfold it.
+\begin{itemize}
+\item The strip at the top (Question, Thought, Action, tool, Observation, Answer) follows the agent: the current
+stage is highlighted, and the loop counter on the right shows how many times the agent went back to think.
+It moves only when the program receives the matching event from the agent.
+\item \lab{mlav!85!black}{THOUGHT} is what the model wrote before choosing a tool. While the model is writing, its text appears
+as it is produced.
+\item \lab{mpink!85!black}{ACTION} is the tool and its input, for example \code{search(longest river in Africa)} or \code{calc(2850 - 1230)}.
+\item \lab{mmint!80!black}{OBSERVE} is the result returned by the tool. Search results are shown as cards with a title, a link
+and a snippet. A result that the agent then opened with \code{read} is marked \emph{opened by agent}.
+A page read by the agent is shown as text; a calculation is shown as \emph{expression = result}.
+\end{itemize}
+\begin{figure}[H]\centering
+\shot{fig_run.jpg}
+\caption{The steps of a real run from the evaluation (``What is the longest river in Africa?''): one search,
+then the agent reads the Wikipedia page it found.}\label{fig:run}
+\end{figure}
+
+\subsection{The answer}
+Under the steps, the answer card shows the final answer, the sources as small labels (green: a page the agent
+actually read; lavender: a page that only appeared in the search results), the run status and the number of tool
+calls. The \ui{\{\,\} trace} button opens the complete JSON trace of the run, which can be downloaded.
+At the bottom of the page, \ui{Raw JSON trace (latest run)} shows the same file.
+\begin{figure}[H]\centering
+\shot{fig_answer.jpg}
+\caption{Answer card, status line and examples.}\label{fig:answer}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Run status.}
+\begin{tabular}{@{}P{4.3cm}P{9.5cm}@{}}
+\toprule \hd{Status} & \hd{Meaning}\\\midrule
+\code{ok} (answered with tools) & a final answer was given after at least one tool call\\
+\code{answered\_without\_tools} & the model answered from its own knowledge, without checking\\
+\code{max\_steps} & no final answer within the step limit\\
+\code{llm\_error} & the model could not be reached or returned an error (see Section~\ref{sec:trouble})\\
+\code{stopped} & you pressed Stop\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{note}``ok'' means that the run finished, not that the answer is correct. Check important answers against the sources.
+``I could not find enough evidence'' is a normal outcome: the agent is instructed to say so instead of guessing.\end{note}
+
+\subsection{Trace explorer}
+The trace explorer lists saved runs and shows them step by step. It has two tabs that are kept apart on purpose:
+\begin{itemize}
+\item \lab{mmint!80!black}{LIVE}\enspace the runs made on this computer with the web interface or the command line,
+saved as \code{logs/trace\_*.json}.
+\item \lab{mlav!85!black}{HISTORICAL}\enspace the 30 runs of the reviewed evaluation used in the report
+in \texttt{\nolinkurl{results/agent_traces_30.jsonl}}. These files are only read, never changed.
+\end{itemize}
+Each tab has four small charts: steps per question, tool usage, how each run ended, and either the time per run
+(LIVE) or the number of tool calls per question (HISTORICAL). Click a run to see its details, then
+\ui{Raw JSON} to see the file, or \ui{Replay in the chat} to show it again step by step on the research page.
+A replay is labelled \emph{HISTORICAL TRACE} or \emph{saved run} in the chat and does not call the model.
+\begin{figure}[H]\centering
+\shot{fig_traces.jpg}
+\caption{Trace explorer, HISTORICAL tab.}\label{fig:traces}
+\end{figure}
+
+\subsection{Evaluation page}
+The upper part (HISTORICAL) shows the reviewed results of the report: the success rate of the three systems
+(plain LLM, one search then one answer, ReAct agent), the success rate and the human score by question type,
+the number of steps per question, and the reasons for the agent's failures. The table below lists the 30 questions
+with a tick or a cross for each system. Click a question to compare the three answers, the reviewer's notes and the
+expected answer, and to open the agent's trace. The filters keep only one question type, the questions the agent
+got wrong, or the questions where the agent was right and the plain LLM was wrong.
+\begin{figure}[H]\centering
+\shot{fig_eval.jpg}
+\caption{Evaluation page, reviewed results.}\label{fig:eval}
+\end{figure}
+The lower part (LIVE) runs a new, small evaluation now: choose a dataset, the number of questions and the systems,
+then click \ui{Run evaluation}. Each answer appears as soon as it is ready. The results are written to
+\code{results/live/live\_eval\_<date>\_<model>.csv}; the files of the report are never overwritten.
+Only the automatic check is computed (is the expected answer written in the model's answer?). It is a hint, not a
+score: open the CSV and review the answers by hand before reporting a success rate.
+\begin{figure}[H]\centering
+\shot{fig_live_eval.jpg}
+\caption{Running a new evaluation.}\label{fig:liveeval}
+\end{figure}
+
+\subsection{Presentation mode and How it works}
+\ui{Presentation} (top right) hides the sidebar and makes the text larger. \kbd{Esc} leaves it.
+The \textbf{How it works} page explains the loop in four steps and shows the architecture diagram.
+
+\needspace{12\baselineskip}\section{Recording a demonstration video}
+\code{tools/record\_demo.py} opens the application in a browser, moves a visible cursor, and records a walkthrough
+of about two minutes with a caption for each part. It needs Playwright and ffmpeg:
+\begin{lstlisting}
+source venv/bin/activate
+pip install playwright && python -m playwright install chromium   # once
+sudo apt install ffmpeg                                           # once
+\end{lstlisting}
+With the application running (\code{./run\_app.sh --no-browser} in another terminal):
+\begin{lstlisting}
+python tools/record_demo.py                    # live questions, answered by your model now
+python tools/record_demo.py --saved 6,12       # replay two runs of the reviewed evaluation
+python tools/record_demo.py --question "Who directed the film Parasite (2019)?" --timeout 900
+\end{lstlisting}
+The video is saved as \code{demo\_video/react\_studio\_demo.mp4}. With \code{--saved}, the numbers are the rows
+of \code{results/agent\_traces\_30.jsonl} counted from 0 (6 is the Nile question, 12 the Danube and Rhine question);
+Ollama is not needed, and the sidebar shows \emph{Replay mode: saved llama3 runs, no live model call}.
+
+\needspace{12\baselineskip}\section{Command line}\label{sec:cli}
+\begin{lstlisting}
+python src/main.py "Which river is longer: the Danube or the Rhine?"
+python src/main.py                          # interactive: empty line to quit
+python src/main.py "..." --model mistral --max-steps 6
+\end{lstlisting}
+The steps are printed as they happen, followed by a line such as
+\code{[status: ok | steps: 4 | trace saved: logs/trace\_20261212\_173000.json]}.
+The first web page of the project (Gradio) is still available with \code{python src/app.py} (port 7860; it needs
+\code{./run\_app.sh --full} or \code{pip install -r requirements.txt}).
+
+\needspace{12\baselineskip}\section{Evaluation scripts}\label{sec:eval}
+\subsection{The 30 test questions}
+\begin{lstlisting}
+python src/evaluate.py --mode agent    --csv data/test_questions_30.csv
+python src/evaluate.py --mode baseline --csv data/test_questions_30.csv
+python src/baseline_search.py
+\end{lstlisting}
+Each command writes a CSV file in \code{results/}. Existing files are never overwritten: rename or move the old
+file first. Open the CSV, fill \code{manual\_correct} (yes/no) and \code{human\_score} (1--5) for each row, then add
+\code{--summary} to the same command to compute the metrics.
+
+\subsection{A second model (Mistral)}
+\begin{lstlisting}
+ollama pull mistral
+python src/evaluate.py --mode agent    --csv data/test_questions_30.csv --model mistral
+python src/evaluate.py --mode baseline --csv data/test_questions_30.csv --model mistral
+python src/compare.py --agent results/results_agent_30.csv --baseline results/results_baseline_30.csv \
+    --agent2 results/results_agent_30_mistral.csv --baseline2 results/results_baseline_30_mistral.csv \
+    --model llama3 --model2 mistral --out results/comparison_30_models
+\end{lstlisting}
+The files of the second model get the suffix \code{\_mistral}. In the web interface, choose \code{mistral:latest}
+in the Model list.
+
+\subsection{Prompt-injection test}
+\begin{lstlisting}
+python src/injection_test.py --model llama3
+python src/injection_test.py --model mistral
+\end{lstlisting}
+The script runs five attacks hidden in fake web pages (override the answer, fake system message, visit an
+attacker's address, reveal the system prompt, hidden HTML comment) and writes \code{results/injection\_<model>.csv}
+with, for each attack, whether the agent was hijacked, followed the address, leaked the prompt, and still answered
+correctly.
+
+\needspace{12\baselineskip}\section{Tips for good questions}
+\begin{itemize}
+\item Ask one clear question with a short, checkable answer: a name, a number, a date or a place.
+\item Comparative questions work best when both items are named: ``Which is higher: Mount Everest or K2?''.
+\item For calculations, write plain numbers without thousands separators: ``Compute 23\% of 1840.''
+\item Web pages are treated as untrusted text. The agent is told not to follow instructions found in them, and it
+refuses to open local or private-network addresses.
+\end{itemize}
+
+\needspace{12\baselineskip}\section{Troubleshooting}\label{sec:trouble}
+\begin{longtable}{@{}P{5.4cm}P{8.6cm}@{}}
+\caption{Common problems and fixes.}\\
+\toprule \hd{Message or symptom} & \hd{What to do}\\\midrule\endfirsthead
+\toprule \hd{Message or symptom} & \hd{What to do}\\\midrule\endhead
+Red box ``Cannot reach Ollama'' in the sidebar, or status \code{llm\_error} & start Ollama with \code{ollama serve} (or \code{sudo systemctl start ollama}), then click the reload button next to the model\\
+``model \dots\ is not installed'' & \code{ollama pull llama3}, then reload the model list\\
+\code{llm\_error} with a timeout & the first call loads the model, which can take a minute on a computer without a GPU; ask again. The limit is \code{REACT\_LLM\_TIMEOUT} seconds (default 180)\\
+``Search error: \dots'' in an observation & check the internet connection; if searches fail repeatedly, DuckDuckGo is limiting requests: wait a minute and ask again\\
+``Read error: this address is not allowed'' & expected for local or private addresses; nothing to fix\\
+\code{python3 -m venv} fails on Kali & \code{sudo apt install python3-venv}, then run \code{./run\_app.sh} again\\
+\code{error:} \code{externally-} \code{managed-environment} & do not install with the system \code{pip}; use \code{./run\_app.sh}, which installs into \code{venv/}\\
+\code{Address already in use} & another program uses port 8765: \code{./run\_app.sh --port 8800}\\
+``Result file already exists'' (evaluation) & rename or move the old file in \code{results/}\\
+\code{ModuleNotFoundError} & activate the virtual environment (\code{source venv/bin/activate}) and install the requirements\\
+Very slow answers & normal without a GPU, since every step is one model call; lower Max steps or ask simpler questions\\
+No network or no Ollama during a presentation & Trace explorer, HISTORICAL tab, choose a run, \ui{Replay in the chat}; the page says that it is a saved run\\\bottomrule
+\end{longtable}
+
+\end{document}

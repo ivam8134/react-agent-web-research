@@ -1,0 +1,6 @@
+# Minimal packages for the web app and the agent (installed by run_app.sh).
+# The full list for the evaluation notebook and charts is requirements.txt.
+requests==2.34.2
+beautifulsoup4==4.15.0
+ollama==0.6.5
+ddgs==9.16.1

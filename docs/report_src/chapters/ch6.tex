@@ -1,0 +1,74 @@
+\section{Results and Analysis}\label{ch:results}
+All results in this chapter come from the \emph{real} runs of Llama~3 with live web search, reviewed manually; none comes from the fake-LLM unit tests. Figures~\ref{fig:success}--\ref{fig:time} are generated from the reviewed per-question values (success, human score, steps, tools used, trace time stamps).
+
+\subsection{Headline comparison on the 30 questions}
+\begin{table}[ht]\centering\small
+\caption{Main results on the 30-question set (manual review).}\label{tab:main}
+\begin{tabular}{@{}lccccc@{}}
+\toprule \hd{System} & \hd{Correct} & \hd{Success (95\% CI)} & \hd{Human (1--5)} & \hd{Mean steps} & \hd{Tool acc.}\\\midrule
+Plain LLM (no tools) & 13/30 & 0.43 (0.27--0.61) & 3.17 & --- & ---\\
+Search-once baseline & 24/30 & \textbf{0.80} (0.63--0.90) & \textbf{4.40} & 1 search & ---\\
+ReAct agent & 24/30 & \textbf{0.80} (0.63--0.90) & 3.60 & 4.80 & 1.00\\\bottomrule
+\end{tabular}
+\end{table}
+The agent answered 24 questions correctly against 13 for the same model without tools (Table~\ref{tab:main}); the 95\% Wilson intervals only barely overlap (0.61 vs.\ 0.63). Of the 30 questions, 14 were answered correctly only by the agent, 3 only by the baseline, 10 by both and 3 by neither (Figure~\ref{fig:outcomes}). An exact McNemar test on the 17 discordant questions gives $p\approx0.013$. This supports the statement that the agent is better \emph{on this question set}, but not more: 30 questions written by the author cannot establish a general effect size. The second baseline changes the reading of this result considerably; it is discussed in Section~\ref{sec:sb}.
+
+\begin{figure}[ht]\centering\includegraphics[width=.74\textwidth]{figures/fig_success}
+\caption{Success rate by question type. Bars show the manually reviewed fraction correct; counts are given below each value.}\label{fig:success}
+\end{figure}
+\textbf{Reading Figure~\ref{fig:success}.} The vertical axis is the fraction of questions judged correct; each group of bars is one question type (10 questions) plus the overall value (30). The plain baseline falls steadily from 0.60 on factual to 0.40 on comparative and 0.30 on multi-hop, which is expected: comparison and chaining require several facts that the model must recall correctly at once, and it often preferred to abstain. The agent degrades much less (0.90, 0.80, 0.70). Its gain over the plain model is therefore 3 questions on factual, 4 on comparative and 4 on multi-hop questions. The search-once baseline (0.90, 0.90, 0.60) is as good as the agent on factual questions, one question better on comparative ones and one question worse on multi-hop ones. \emph{Limitation:} with 10 questions per type, one question moves a bar by 0.10, so the ordering of the types is suggestive only.
+
+\begin{figure}[ht]\centering\includegraphics[width=.74\textwidth]{figures/fig_outcomes}
+\caption{Question-by-question outcome of agent versus plain-LLM baseline, split by type.}\label{fig:outcomes}
+\end{figure}
+\textbf{Reading Figure~\ref{fig:outcomes}.} Each horizontal bar splits one type into four cases. Sage is the shared success region (10 questions), orange are questions the tools rescued (14), lavender the three questions where the plain model was right and the agent was not (Algeria's independence year, Harvard vs.\ Oxford, the city of the Louvre), and grey the three nobody solved (Algeria vs.\ Argentina area, Les Mis\'erables author's birth country, square root of 1962). The orange region is the evidence that tools help; the lavender region is the evidence that they can also hurt. All three lavender cases are agent failures of reasoning or answer formulation, analysed in Chapter~\ref{ch:errors}, not failures of retrieval.
+
+\subsection{Second baseline: one search, one answer}\label{sec:sb}
+The search-once baseline answered 24 of 30 questions correctly, exactly as many as the agent, with one search and one model call per question instead of 4.8 steps. The two systems do not fail on the same questions: 19 were solved by both, 5 only by the agent, 5 only by search-once and 1 by neither (the square root of 1962). An exact McNemar test on these 10 discordant questions gives $p=1.0$: on this set there is \emph{no} evidence that the ReAct loop beats simple retrieval. Against the plain model, search-once wins on 13 questions and loses on 2 ($p\approx0.007$), so retrieval itself explains most of the agent's advantage over the plain model.
+
+The pattern of the discordant questions is informative. The five questions only the agent solved all need a \emph{second} step after the first search: a computation (23\% of 1840; gold minus silver atomic number; years between two papers) or a second hop (the capital of the 2022 World Cup winner; the currency of the 2016 Olympics host). Search-once abstained on four of them and gave half an answer on the fifth. The five questions only search-once solved are those where the first search already contains the answer and the agent then went wrong by itself: the Algeria independence year corrupted by a calculator call, the area and university comparisons, the step-limit failure on Victor Hugo, and ``the Louvre'' given instead of the city. In other words, the loop helps when one search is not enough and hurts when it gives the model more room to make mistakes. This is the most important finding of the evaluation, and it directly motivates the control improvements of Chapter~\ref{ch:concl}.
+
+\subsection{Quality of the answers}
+\begin{figure}[ht]\centering\includegraphics[width=.74\textwidth]{figures/fig_human}
+\caption{Mean human score (1--5) by question type.}\label{fig:human}
+\end{figure}
+\textbf{Reading Figure~\ref{fig:human}.} The score gap between agent and plain model (3.60 vs.\ 3.17 overall) is much smaller than the gap in success rate, and search-once scores highest (4.40), because its correct answers are short and come at once, while many correct agent answers were penalised for needing seven or eight steps. The reason lies in how scores were assigned: a baseline abstention (``I don't know'') received 2, an agent answer that was correct but needed seven or eight steps received 3, and a confident wrong answer received 1. The baseline gave 13 abstentions and 4 confident wrong answers (Neptune as the larger planet, the Eiffel Tower as earlier than the Statue of Liberty, Italy larger than Japan, Reagan as president when the Wall fell); the agent gave one abstention, one step-limit failure and four wrong or irrelevant answers. The baseline's refusal to guess is a genuine virtue that the success rate alone does not reward.
+
+\subsection{Cost of the answers: steps and tool use}
+\begin{figure}[ht]\centering\includegraphics[width=.74\textwidth]{figures/fig_steps}
+\caption{Mean number of steps per question type. The dashed line is the limit of 8.}\label{fig:steps}
+\end{figure}
+\textbf{Reading Figure~\ref{fig:steps}.} Steps count every trace entry: tool calls, the final-answer step, invalid replies and blocked repeats. Across the 30 runs the agent used 144 steps, which decompose exactly into 93 executed tool calls, 29 final-answer steps, 13 invalid-format steps and 9 blocked repeated actions; one run never produced a final answer. Factual questions needed 3.1 steps on average, comparative questions 6.0 and multi-hop questions 5.3. Six questions consumed the entire budget of 8; five of these still ended with an answer on the last step, which shows that the limit was close to binding. Comparative questions are expensive because the agent searches each item separately and then often tries to use \code{calc}.
+\begin{figure}[ht]\centering\includegraphics[width=.66\textwidth]{figures/fig_tools}
+\caption{Executed tool calls over the 30 questions.}\label{fig:tools}
+\end{figure}
+\textbf{Tool use.} Figure~\ref{fig:tools} shows 58 \code{search}, 12 \code{read} and 23 \code{calc} calls. \code{search} is almost always used first, and 29 of 30 questions used at least one search. The tool-accuracy score is 1.00 because every expected tool was used at least once, but this overstates the quality of tool selection: \code{calc} was called in 12 questions whose expected tool was \code{search} only (for example on dates and city names), and 11 of the 23 calculator calls returned an error. Part of this is defensible (subtracting two heights to compare them is arithmetic), but the failures show that the calculator's strict input language is a poor match for how the model writes expressions (Chapter~\ref{ch:errors}).
+
+\begin{figure}[ht]\centering\includegraphics[width=.74\textwidth]{figures/fig_time}
+\caption{Wall-clock time per question against steps (questions 2--30), with a least-squares line.}\label{fig:time}
+\end{figure}
+\textbf{Time.} No token counts or API costs were recorded (the system is local and free). An \emph{indicative} duration can be derived from the time stamps of consecutive traces: the 29 questions after the first took 117 minutes in total, i.e.\ a mean of 242~s and a median of 239~s per question, ranging from 48~s to 563~s. Figure~\ref{fig:time} shows the expected relation with the number of steps (correlation $r=0.54$). These figures depend on the unrecorded hardware, on network latency and on search rate limiting, and include the time of failed calls; they should be read as an order of magnitude (a few minutes per question), not as a benchmark.
+
+\subsection{First run on 10 factual questions}
+The 10-question set was run earlier, before the fixes mentioned in Chapter~\ref{ch:setup}. The agent scored 7/10 against 6/10 for the baseline, with 4.6 steps on average, tool accuracy 1.00 and human scores of 3.6 vs.\ 3.8. The agent solved three questions that the baseline refused (the ReAct paper's arXiv year, the wilaya number of S\'etif, 17\% of 2350) but lost two that the baseline knew (the highest mountain in Africa, the symbol of gold). This run is kept for transparency; since it used different questions and older code, it is \emph{not} compared with the 30-question run. Its message is consistent with the later one only in the weak sense that on easy factual questions the two systems are close, and that tools can fail when retrieval fails.
+
+\subsection{Second model: Mistral 7B (partial run)}\label{sec:mistral}
+The agent was run on the 30 questions with \code{--model mistral} (Mistral 7B through Ollama), with the same prompt, tools and limits. The Ollama server stopped during question~10, so questions 10--30 returned connection errors; they were never actually asked and are \emph{excluded}, not counted as wrong. The result file keeps question~10, marked as excluded; the 20 questions that were never sent to the model are not stored. Only the first nine (factual) questions are therefore comparable, and Table~\ref{tab:mistral} compares them with Llama~3 on the same nine questions.
+\begin{table}[ht]\centering\small
+\caption{Llama~3 vs.\ Mistral as the agent's model, on the nine factual questions Mistral completed (\code{results\_agent\_30\_mistral.csv}).}\label{tab:mistral}
+\begin{tabular}{@{}lcccc@{}}
+\toprule \hd{Model} & \hd{Correct} & \hd{Final answer given} & \hd{Mean steps} & \hd{Blocked repeated actions}\\\midrule
+Llama~3 (8B) & 8/9 & 9/9 & 2.9 & 1\\
+Mistral (7B) & 2/9 & 2/9 & 6.9 & 30\\\bottomrule
+\end{tabular}
+\end{table}
+Mistral answered only the two easiest questions (atomic number of tungsten, director of \emph{Parasite}), both correctly in three steps. In the seven other runs it never wrote \code{Final Answer:}: it repeated an action it had already taken (30 blocked repeats in nine runs, up to six in one run) until the eight-step limit, often after the answer was already in a search result. Its answers were therefore not wrong but missing. The same looping appeared in the prompt-injection test (Section~\ref{sec:inject}). The cause is the interaction between the model and our ReAct format: the prompt and the repeat guard were developed with Llama~3, and Mistral does not take the ``You already did this exact action'' observation as a cue to answer. This is a single, partial run on easy factual questions, so it says nothing about comparative or multi-hop questions; it shows that the agent's control logic is not model-independent.
+
+\subsection{Summary of the findings}
+\begin{enumerate}
+\item On the 30-question set, tools raised the success rate from 0.43 to 0.80, mostly on comparative and multi-hop questions.
+\item A single search followed by one answer also reached 0.80: retrieval explains most of the gain, and the ReAct loop helped only on questions that need a computation or a second hop.
+\item The gain comes at a cost of 4.8 steps and about four minutes per question on the test machine, against one model call for the baseline.
+\item The agent is not uniformly better: it lost three questions that the baseline answered, and calculator misuse wasted a large share of its steps.
+\item The only metrics available are success, human score, steps, tool accuracy and indicative time; a second model (Mistral) was run only on nine questions (Section~\ref{sec:mistral}), and no repeated runs or token or cost data exist (timings were not recorded for the search-once run).
+\end{enumerate}

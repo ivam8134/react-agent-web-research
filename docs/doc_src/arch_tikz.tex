@@ -1,0 +1,18 @@
+\begin{tikzpicture}[node distance=1cm]
+ \node[plain,minimum width=2.6cm] (q) at (0,0) {User question\\{\scriptsize\texttt{app.py} / \texttt{main.py}}\\{\scriptsize \texttt{evaluate.py}}};
+ \node[llm,minimum width=3.2cm] (llm) at (4.2,0) {\textbf{LLM planner}\\{\scriptsize Llama 3 via Ollama}\\{\scriptsize $T{=}0$, stop = ``Observation:''}};
+ \node[acc,minimum width=3.4cm] (ctl) at (9.6,0) {\textbf{Python controller}\\{\scriptsize \texttt{parse\_output} + guards}\\{\scriptsize max.\ 8 steps}};
+ \node[tool,minimum width=2.7cm] (s) at (14.2,1.4) {\code{search}\\{\scriptsize ddgs, top 3}};
+ \node[tool,minimum width=2.7cm] (r) at (14.2,0) {\code{read}\\{\scriptsize requests + BS4, 3000 ch.}};
+ \node[tool,minimum width=2.7cm] (c) at (14.2,-1.4) {\code{calc}\\{\scriptsize \texttt{ast}, no \texttt{eval}}};
+ \node[obs,minimum width=4.2cm] (o) at (9.6,-2.7) {\textbf{Observation}\\{\scriptsize tool text or error text}};
+ \node[obs,minimum width=3.4cm] (fa) at (9.6,2.5) {\textbf{Final answer}\\{\scriptsize + status + sources}};
+ \node[plain,minimum width=3.2cm] (tr) at (4.2,2.5) {JSON / JSONL trace\\{\scriptsize \texttt{logs/}, \texttt{results/}}};
+ \draw[flow] (q)--(llm);
+ \draw[flow] ([yshift=3pt]llm.east)--node[lbl,above,yshift=2pt]{Thought + Action}([yshift=3pt]ctl.west);
+ \draw[flow] (ctl.east)--(s.west); \draw[flow] (ctl.east)--(r.west); \draw[flow] (ctl.east)--(c.west);
+ \draw[flow] (c.south) |- (o.east);
+ \draw[flowo] (o.west) -| node[lbl,pos=.25,below]{appended to conversation}(llm.south);
+ \draw[flow] (ctl.north)--node[lbl,right]{Final Answer}(fa.south);
+ \draw[flow] (fa.west)--(tr.east);
+\end{tikzpicture}

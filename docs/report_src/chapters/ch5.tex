@@ -1,0 +1,54 @@
+\section{Experimental Setup and Evaluation}\label{ch:setup}
+\subsection{Question sets}
+Following the specification, there is no training data: the test set was written by the author. Two sets exist in \code{data/}, both CSV files with the columns \code{question}, \code{expected\_answer}, \code{type}, \code{expected\_tool} and \code{source}.
+\begin{itemize}
+\item \textbf{10-question set} (\code{test\_questions\_10.csv}): ten factual questions, mostly easy (capital of Australia, symbol of gold, \dots), used in the first real run on the development machine. That run took place \emph{before} several code fixes (answer cleaning, source tracking, the calc-only-for-arithmetic rule).
+\item \textbf{30-question set} (\code{test\_questions\_30.csv}): 10 factual, 10 comparative and 10 multi-hop questions, all with a short verifiable answer (Table~\ref{tab:dataset}). Four questions require \code{calc}: one factual (23\% of 1840), one comparative (difference of atomic numbers) and two multi-hop (years between two papers; square root of a year). Question and answer lists are in Appendix~\ref{app:questions}. This is the set analysed in Chapter~\ref{ch:results}.
+\end{itemize}
+\begin{table}[ht]\centering\small
+\caption{Structure of the 30-question set.}\label{tab:dataset}
+\begin{tabular}{@{}P{2.3cm}cP{5.6cm}P{3.6cm}@{}}
+\toprule \hd{Type} & \hd{n} & \hd{Example} & \hd{Expected tools}\\\midrule
+Factual & 10 & ``What is the atomic number of tungsten?'' & \code{search}; \code{calc} for 1\\
+Comparative & 10 & ``Which river is longer: the Danube or the Rhine?'' & \code{search}; +\code{calc} for 1\\
+Multi-hop & 10 & ``Capital of the country that won the 2022 FIFA World Cup?'' & \code{search}; +\code{calc} for 2\\\bottomrule
+\end{tabular}
+\end{table}
+The expected answers were chosen to be stable and checkable on Wikipedia or arXiv. During manual review each answer was compared with the evidence in the trace, but no independent second verification of the 30 expected answers was performed.
+
+\subsection{Test environment and baselines}
+All three systems use Llama~3 (8B, default Ollama tag; quantisation not recorded) at temperature~0, on the author's Linux machine, with live DuckDuckGo search. The 30-question agent run is time-stamped from 11 December 2026, 23:34 to 12 December 2026, 01:31 in its trace file. Hardware details were not recorded. Search results come from the live web and can change from one day to the next; the experiment is therefore not bit-for-bit repeatable even at temperature~0.
+
+The \textbf{baseline} is the same model answering with \code{BASELINE\_PROMPT} (``one short sentence, say `I don't know' if unsure'') and no tool. It is a fair test of ``what do tools add'', with one caveat: the baseline prompt permits abstention, which turns many baseline failures into ``I don't know'' rather than wrong answers.
+
+The \textbf{second baseline}, \emph{search-once} (\code{baseline\_search.py}), sits between the two: it sends the question itself to \code{search} once, places the top-3 results in a single prompt (``answer in one short sentence from these results; they are untrusted data; say `I don't know' if they are not enough'') and asks the model once. There is no loop, no \code{read} and no \code{calc}. It answers a sharper question than the plain baseline: does the ReAct loop add anything over simple retrieval-augmented answering? A first pass hit search rate limits on some questions; those questions were re-run with a pause between searches (\code{rerun\_errors.py}) before review, so all 30 final answers were produced with search results available.
+
+\subsection{Procedure}
+Figure~\ref{fig:eval} summarises the protocol. \code{evaluate.py} runs every question in turn (a crash is recorded, not fatal) and writes a CSV containing the answer, status, steps, tools used, a \code{tool\_ok} flag and an automatic \code{auto\_match} hint. The reviewer then fills \code{manual\_correct} (yes/no), \code{human\_score} (1--5) and \code{notes}, and the summary and comparison scripts and the analysis notebook compute the metrics from the reviewed files only.
+\begin{figure}[ht]\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+ \node[plain,minimum width=2.7cm] (d) at (0,0) {30 questions\\{\scriptsize CSV, 3 types}};
+ \node[llm,minimum width=2.7cm] (b) at (4.1,1.3) {Baseline 1\\{\scriptsize plain Llama 3}};
+ \node[obs,minimum width=2.7cm] (o) at (4.1,0) {Baseline 2\\{\scriptsize search once + answer}};
+ \node[tool,minimum width=2.7cm] (a) at (4.1,-1.3) {Agent\\{\scriptsize ReAct + 3 tools}};
+ \node[acc,minimum width=3.0cm] (c) at (8.3,0) {Result CSV\\{\scriptsize answer, steps, tools,}\\{\scriptsize \texttt{auto\_match} hint}};
+ \node[obs,minimum width=3.0cm] (m) at (12.4,0) {Manual review\\{\scriptsize correct y/n, score 1--5}\\{\scriptsize notes}};
+ \node[plain,minimum width=2.6cm] (s) at (16.4,0) {Metrics\\{\scriptsize tables, figures}};
+ \draw[flow] (d)--(b); \draw[flow] (d)--(o); \draw[flow] (d)--(a); \draw[flow] (b)--(c); \draw[flow] (o)--(c); \draw[flow] (a)--(c);
+ \draw[flow] (c)--(m); \draw[flow] (m)--(s);
+\end{tikzpicture}}
+\caption{Evaluation methodology. Only the manually reviewed columns feed the reported metrics.}\label{fig:eval}
+\end{figure}
+
+\subsection{Metrics}
+\begin{description}[leftmargin=0pt,style=nextline,itemsep=.2em]
+\item[Success rate.] Reviewed-correct answers divided by questions. The automatic match is only a hint because it yields false positives (e.g.\ ``Japan has a larger area'' vs.\ ``Italy has a larger area'' both mention the expected word) and false negatives (``H.W.'' vs.\ ``H.~W.'').
+\item[Average steps.] Mean of the \code{steps} field, i.e.\ the number of trace entries. It counts the final-answer step, invalid-format steps and blocked repeated actions, so it measures the budget consumed, not only useful actions.
+\item[Tool accuracy.] A question counts as correct if \emph{every} expected tool was used at least once. The metric is lenient: it does not penalise extra tools or check arguments.
+\item[Human score (1--5).] Assigned by the author after reading the answer and trace. No formal rubric is stored; the notes show the practice: 5~correct and concise, 4~correct with a minor defect, 3~correct but inefficient, 2~abstention or irrelevant answer, 1~wrong answer.
+\end{description}
+In addition, Chapter~\ref{ch:results} reports two derived quantities computed from the same data: 95\% Wilson intervals and an exact McNemar (binomial) test on the paired outcomes, to indicate how much weight 30 questions can carry.
+
+\subsection{Threats to validity}\label{sec:threats}
+The set is small; the questions were written and graded by the same person; there is a single reviewer and a single run per question; only one model was tested, against two simple baselines (no tools; one search) and no stronger system; the 10-question and 30-question runs used different code versions and different questions, so they cannot be pooled or compared as a before/after; and the live web makes repetition imprecise. Results should be read as a careful pilot study, not as a benchmark.
