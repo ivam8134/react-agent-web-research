@@ -6,7 +6,7 @@ Group G1 (5th year AI Engineering): **Ahmia Ikram**.
 A local agent (Ollama + Llama 3) that answers questions by looping
 **Thought -> Action -> Observation** until it gives a **Final Answer** (max 8 steps).
 Tools: `search` (DuckDuckGo via `ddgs`), `read` (web page text, 3,000 chars), `calc` (safe calculator).
-No paid API and no API key are required. Interfaces: **ReAct Research Studio** (web app, recommended for the demo),
+No paid API and no API key are required. Interfaces: **ReAct Research Studio** (web app),
 a command line, and the earlier simple Gradio page.
 
 ## Architecture
@@ -164,7 +164,7 @@ data/       test_questions_10.csv  test_questions_30.csv
 results/    reviewed CSVs, traces, summaries, figures/, test_report.txt
 notebooks/  01_analysis.ipynb
 docs/       final_report.pdf, technical_documentation.pdf, user_manual.pdf, architecture_diagram.png,
-            presentation.pptx/.pdf, architecture.md, demo_guide.md, sources in report_src/, doc_src/
+            presentation.pptx/.pdf, architecture.md, sources in report_src/, doc_src/
 ```
 
 ## Safety
@@ -195,4 +195,3 @@ rate-limit; only the first 3,000 characters of a page are read.
 | `error: externally-managed-environment` | Do not install with the system pip: use `./run_app.sh` (it uses `venv/`). |
 | Port 8765 already used | `./run_app.sh --port 8800` |
 | Answers are slow | Normal on CPU: each step is one model call. Lower "Max reasoning steps" or use a GPU. |
-| Need a backup during the presentation | Trace explorer → a saved run → "Replay in the chat". The page says clearly that it is a replay. |
